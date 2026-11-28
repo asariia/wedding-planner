@@ -174,7 +174,7 @@ Ringkasan: total tamu, per pihak, per sesi, cetak vs digital. Import dari kontak
 
 ### M6 · Administrasi Nikah — P1
 _Sheet: Administrasi._
-Checklist dokumen dengan **2 kolom centang: CPP & CPW** — surat pengantar RT/RW, fotokopi KTP/KK/akta/ijazah, KTP orang tua & saksi, formulir N1–N10, pas foto, meterai, surat keterangan sehat, dll. Item kondisional (duda/janda, di bawah umur, nikah di luar domisili) ditandai sebagai _opsional_.
+Checklist dokumen dengan **tiga tampilan (tab): Semua · Calon Pengantin Pria · Calon Pengantin Wanita**. Di tiap tab dokumen hanya menampilkan satu status (Belum Mulai · Sedang Berproses · Selesai); tab Semua adalah gabungan keduanya — surat pengantar RT/RW, fotokopi KTP/KK/akta/ijazah, KTP orang tua & saksi, formulir N1–N10, pas foto, meterai, surat keterangan sehat, dll. Item kondisional (duda/janda, di bawah umur, nikah di luar domisili) ditandai sebagai _opsional_.
 
 ### M7 · Pre-Wedding & Lamaran — P2
 _Sheet: Pre Wedding Check List._
@@ -238,7 +238,7 @@ Wedding (tanggal, target budget, estimasi tamu, nama pasangan)
   ├─ Vendor           (kategori, finalChoice)
   │    └─ VendorComparison (venue/catering fields)
   ├─ Guest
-  ├─ AdminDocument    (cppDone, cpwDone)
+  ├─ AdminDocument    (cppStatus, cpwStatus, deadline, pic, note)
   ├─ PreWeddingItem   (event)
   ├─ SeserahanItem    → Pic?
   ├─ SelfCareItem     (sessions[])
@@ -283,7 +283,7 @@ Semua data milik **Wedding**, bukan User → otomatis bisa dibagi ke pasangan.
 | M3 Budget              | _______ | `fitur/budget`         | Belum mulai |
 | M4 Vendor Hub          | _______ | `fitur/vendor`         | Belum mulai |
 | M5 Guest List          | _______ | `fitur/tamu`           | Belum mulai |
-| M6 Administrasi        | _______ | `fitur/administrasi`   | Belum mulai |
+| M6 Administrasi        | _______ | `fitur/sasa-administrator` | Belum mulai |
 | M7 Pre-Wedding         | _______ | `fitur/pre-wedding`    | Belum mulai |
 | M8 Seserahan           | _______ | `fitur/seserahan`      | Belum mulai |
 | M9 Self-care           | _______ | `fitur/self-care`      | Belum mulai |
