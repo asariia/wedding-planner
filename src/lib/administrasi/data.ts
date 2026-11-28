@@ -1,7 +1,9 @@
 // Modul M6 · Administrasi Nikah — tipe, data default, dan logika progress.
 // Spec: docs/modules/administrasi.md
+//
+// Dokumen dikerjakan berdua (calon pengantin wanita & pria), jadi setiap
+// dokumen punya SATU status bersama, bukan status terpisah per pihak.
 
-export type Party = "cpp" | "cpw";
 export type Status = "belum" | "proses" | "selesai" | "na";
 export type GroupKey =
   | "rt-rw"
@@ -29,7 +31,6 @@ export type AdminDocument = {
   title: string;
   formCode?: string;
   handledAt: HandledAt;
-  appliesTo: "both" | Party;
   conditionKey?: ConditionKey;
   /** true untuk dokumen tambahan buatan pengguna (bisa diubah & dihapus). */
   isCustom?: boolean;
@@ -58,11 +59,8 @@ export const GROUP_KEYS: GroupKey[] = [
   "pendaftaran",
 ];
 
-export const APPLIES_LABEL: Record<AdminDocument["appliesTo"], string> = {
-  both: "CPP & CPW",
-  cpp: "Hanya CPP",
-  cpw: "Hanya CPW",
-};
+/** Saran pengisi kolom PIC; pengguna tetap bebas mengetik nama lain. */
+export const PIC_SUGGESTIONS = ["Aku", "Pasangan", "Berdua"];
 
 /** Selisih hari (b − a) antara dua tanggal yyyy-mm-dd, tanpa pengaruh zona waktu. */
 export function daysBetween(fromISO: string, toISO: string): number {
@@ -77,20 +75,9 @@ export function deadlineLabel(days: number): string {
   return `${days} hari lagi`;
 }
 
+/** Status tersimpan per dokumen: { [docId]: Status } */
+export type StatusMap = Record<string, Status>;
 export type AdminProfile = Record<ConditionKey, boolean>;
-
-/** Status tersimpan per item: { [docId]: { cpp, cpw } } */
-export type StatusMap = Record<string, Record<Party, Status>>;
-
-export const PARTY_LABEL: Record<Party, string> = {
-  cpp: "CPP",
-  cpw: "CPW",
-};
-
-export const PARTY_FULL: Record<Party, string> = {
-  cpp: "Calon Pengantin Pria",
-  cpw: "Calon Pengantin Wanita",
-};
 
 export const STATUS_LABEL: Record<Status, string> = {
   belum: "Belum Mulai",
@@ -143,76 +130,50 @@ export const DEFAULT_PROFILE: AdminProfile = {
 };
 
 // 23 dokumen dari sheet asli, nama dipertahankan. Baris "Lain-lain" di sheet
-// digantikan fitur item custom (belum dibangun di iterasi ini).
+// digantikan fitur dokumen tambahan.
 export const DOCUMENTS: AdminDocument[] = [
-  { id: "rt-rw", group: "rt-rw", title: "Surat pengantar dari RT/RW", handledAt: "RT/RW", appliesTo: "both" },
+  { id: "rt-rw", group: "rt-rw", title: "Surat pengantar dari RT/RW", handledAt: "RT/RW" },
 
-  { id: "ktp", group: "fotokopi", title: "Fotokopi KTP (CPP & CPW)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "kk", group: "fotokopi", title: "Fotokopi KK (CPP & CPW)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "akta-lahir", group: "fotokopi", title: "Fotokopi Akta Kelahiran (CPP & CPW)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "ijazah", group: "fotokopi", title: "Fotokopi Ijazah terakhir (CPP & CPW)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "ktp-ortu", group: "fotokopi", title: "Fotokopi KTP (Orang tua)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "buku-nikah-ortu", group: "fotokopi", title: "Fotokopi Buku Nikah (Orang tua)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "ktp-saksi", group: "fotokopi", title: "Fotokopi KTP 2 orang saksi nikah", handledAt: "Mandiri", appliesTo: "both" },
+  { id: "ktp", group: "fotokopi", title: "Fotokopi KTP (CPP & CPW)", handledAt: "Mandiri" },
+  { id: "kk", group: "fotokopi", title: "Fotokopi KK (CPP & CPW)", handledAt: "Mandiri" },
+  { id: "akta-lahir", group: "fotokopi", title: "Fotokopi Akta Kelahiran (CPP & CPW)", handledAt: "Mandiri" },
+  { id: "ijazah", group: "fotokopi", title: "Fotokopi Ijazah terakhir (CPP & CPW)", handledAt: "Mandiri" },
+  { id: "ktp-ortu", group: "fotokopi", title: "Fotokopi KTP (Orang tua)", handledAt: "Mandiri" },
+  { id: "buku-nikah-ortu", group: "fotokopi", title: "Fotokopi Buku Nikah (Orang tua)", handledAt: "Mandiri" },
+  { id: "ktp-saksi", group: "fotokopi", title: "Fotokopi KTP 2 orang saksi nikah", handledAt: "Mandiri" },
 
-  { id: "n1", group: "kelurahan", title: "Surat pengantar nikah dari Kepala Desa/Lurah", formCode: "N1", handledAt: "Kelurahan", appliesTo: "both" },
-  { id: "n2", group: "kelurahan", title: "Surat permohonan kehendak nikah", formCode: "N2", handledAt: "Kelurahan", appliesTo: "both" },
-  { id: "n3", group: "kelurahan", title: "Surat permohonan pencatatan isbat", formCode: "N3", handledAt: "Kelurahan", appliesTo: "both" },
-  { id: "n4", group: "kelurahan", title: "Surat persetujuan kedua calon pengantin", formCode: "N4", handledAt: "Kelurahan", appliesTo: "both" },
-  { id: "n5", group: "kelurahan", title: "Surat izin orang tua (jika usia di bawah 21 th)", formCode: "N5", handledAt: "Kelurahan", appliesTo: "both", conditionKey: "under21" },
-  { id: "akta-cerai", group: "kelurahan", title: "Surat Akta Cerai (jika duda/janda cerai hidup)", handledAt: "Mandiri", appliesTo: "both", conditionKey: "divorcedOrWidowed" },
-  { id: "n6", group: "kelurahan", title: "Surat Akta Kematian (jika duda/janda cerai mati)", formCode: "N6", handledAt: "Kelurahan", appliesTo: "both", conditionKey: "divorcedOrWidowed" },
-  { id: "n10", group: "kelurahan", title: "Surat Rekomendasi Nikah (jika daftar di KUA tidak sesuai alamat)", formCode: "N10", handledAt: "Kecamatan", appliesTo: "both", conditionKey: "outOfDomicile" },
+  { id: "n1", group: "kelurahan", title: "Surat pengantar nikah dari Kepala Desa/Lurah", formCode: "N1", handledAt: "Kelurahan" },
+  { id: "n2", group: "kelurahan", title: "Surat permohonan kehendak nikah", formCode: "N2", handledAt: "Kelurahan" },
+  { id: "n3", group: "kelurahan", title: "Surat permohonan pencatatan isbat", formCode: "N3", handledAt: "Kelurahan" },
+  { id: "n4", group: "kelurahan", title: "Surat persetujuan kedua calon pengantin", formCode: "N4", handledAt: "Kelurahan" },
+  { id: "n5", group: "kelurahan", title: "Surat izin orang tua (jika usia di bawah 21 th)", formCode: "N5", handledAt: "Kelurahan", conditionKey: "under21" },
+  { id: "akta-cerai", group: "kelurahan", title: "Surat Akta Cerai (jika duda/janda cerai hidup)", handledAt: "Mandiri", conditionKey: "divorcedOrWidowed" },
+  { id: "n6", group: "kelurahan", title: "Surat Akta Kematian (jika duda/janda cerai mati)", formCode: "N6", handledAt: "Kelurahan", conditionKey: "divorcedOrWidowed" },
+  { id: "n10", group: "kelurahan", title: "Surat Rekomendasi Nikah (jika daftar di KUA tidak sesuai alamat)", formCode: "N10", handledAt: "Kecamatan", conditionKey: "outOfDomicile" },
 
-  { id: "foto", group: "perlengkapan", title: "Foto latar biru (2×3 = 4 lembar, 4×6 = 1 lembar)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "meterai", group: "perlengkapan", title: "Meterai 10.000", handledAt: "Mandiri", appliesTo: "both" },
+  { id: "foto", group: "perlengkapan", title: "Foto latar biru (2×3 = 4 lembar, 4×6 = 1 lembar) (CPP & CPW)", handledAt: "Mandiri" },
+  { id: "meterai", group: "perlengkapan", title: "Meterai 10.000", handledAt: "Mandiri" },
 
-  { id: "sehat", group: "kesehatan", title: "Surat Keterangan Sehat", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "vaksin-tt", group: "kesehatan", title: "Keterangan sudah vaksin TT", handledAt: "Mandiri", appliesTo: "cpw" },
-  { id: "elsimil", group: "kesehatan", title: "Sertifikat ELSIMIL (SIGA mobile)", handledAt: "Online", appliesTo: "both" },
+  { id: "sehat", group: "kesehatan", title: "Surat Keterangan Sehat", handledAt: "Mandiri" },
+  { id: "vaksin-tt", group: "kesehatan", title: "Keterangan sudah vaksin TT (CPW)", handledAt: "Mandiri" },
+  { id: "elsimil", group: "kesehatan", title: "Sertifikat ELSIMIL (SIGA mobile)", handledAt: "Online" },
 
-  { id: "simkah", group: "pendaftaran", title: "Daftar Online (simkah4.kemenag.go.id)", handledAt: "Online", appliesTo: "both" },
-  { id: "izin-atasan", group: "pendaftaran", title: "Surat Izin Atasan (jika calon pengantin TNI/POLRI)", handledAt: "Mandiri", appliesTo: "both", conditionKey: "military" },
+  { id: "simkah", group: "pendaftaran", title: "Daftar Online (simkah4.kemenag.go.id)", handledAt: "Online" },
+  { id: "izin-atasan", group: "pendaftaran", title: "Surat Izin Atasan (jika calon pengantin TNI/POLRI)", handledAt: "Mandiri", conditionKey: "military" },
 ];
 
 export function initialStatuses(docs: AdminDocument[] = DOCUMENTS): StatusMap {
-  return Object.fromEntries(
-    docs.map((d) => [d.id, { cpp: "belum", cpw: "belum" } as Record<Party, Status>]),
-  );
+  return Object.fromEntries(docs.map((d) => [d.id, "belum" as Status]));
 }
 
-export function appliesToParty(doc: AdminDocument, party: Party): boolean {
-  return doc.appliesTo === "both" || doc.appliesTo === party;
-}
-
-/** Status efektif satu sel (item × pihak). null = sel tidak berlaku untuk pihak ini. */
-export function cellStatus(
-  doc: AdminDocument,
-  party: Party,
-  statuses: StatusMap,
-  profile: AdminProfile,
-): Status | null {
-  if (!appliesToParty(doc, party)) return null;
-  if (doc.conditionKey && !profile[doc.conditionKey]) return "na";
-  return statuses[doc.id]?.[party] ?? "belum";
-}
-
-/** Status gabungan item (spec §3.2), opsional dibatasi ke satu pihak. */
-export function itemStatus(
+/** Status efektif satu dokumen. Item kondisional yang dimatikan di profil = "na". */
+export function docStatus(
   doc: AdminDocument,
   statuses: StatusMap,
   profile: AdminProfile,
-  party?: Party,
 ): Status {
-  const parties: Party[] = party ? [party] : ["cpp", "cpw"];
-  const cells = parties
-    .map((p) => cellStatus(doc, p, statuses, profile))
-    .filter((s): s is Status => s !== null);
-  const active = cells.filter((s) => s !== "na");
-  if (cells.length === 0 || active.length === 0) return "na";
-  if (active.every((s) => s === "selesai")) return "selesai";
-  if (active.some((s) => s === "proses" || s === "selesai")) return "proses";
-  return "belum";
+  if (doc.conditionKey && !profile[doc.conditionKey]) return "na";
+  return statuses[doc.id] ?? "belum";
 }
 
 export type Progress = {
@@ -223,28 +184,23 @@ export type Progress = {
   na: number;
 };
 
-/** Hitung progress sel (item × pihak). "Berproses" dihitung 0. */
+/** Hitung progress per dokumen. "Berproses" dihitung 0, "Tidak berlaku" dikeluarkan dari total. */
 export function computeProgress(
   docs: AdminDocument[],
   statuses: StatusMap,
   profile: AdminProfile,
-  party?: Party,
 ): Progress {
   const p: Progress = { done: 0, total: 0, proses: 0, belum: 0, na: 0 };
-  const parties: Party[] = party ? [party] : ["cpp", "cpw"];
   for (const doc of docs) {
-    for (const who of parties) {
-      const s = cellStatus(doc, who, statuses, profile);
-      if (s === null) continue;
-      if (s === "na") {
-        p.na += 1;
-        continue;
-      }
-      p.total += 1;
-      if (s === "selesai") p.done += 1;
-      else if (s === "proses") p.proses += 1;
-      else p.belum += 1;
+    const s = docStatus(doc, statuses, profile);
+    if (s === "na") {
+      p.na += 1;
+      continue;
     }
+    p.total += 1;
+    if (s === "selesai") p.done += 1;
+    else if (s === "proses") p.proses += 1;
+    else p.belum += 1;
   }
   return p;
 }
@@ -278,12 +234,3 @@ export const INITIAL_MILESTONES: Milestone[] = [
     date: "",
   },
 ];
-
-// ---- Konteks sementara --------------------------------------------------
-// Sampai auth & data Wedding tersedia (Fase 0), konteks ini di-hardcode.
-export const MOCK_CONTEXT = {
-  /** Role user yang sedang login: bride → CPW. */
-  me: "cpw" as Party,
-  /** Tanggal nikah (yyyy-mm-dd) atau null jika belum tahu. */
-  weddingDate: null as string | null,
-};

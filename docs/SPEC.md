@@ -32,7 +32,8 @@ Web app wedding planner untuk **calon pengantin (bride / groom to be)** yang men
 
 Saat daftar, user memilih **"Aku bride 👰"** atau **"Aku groom 🤵"**. Ini dipakai untuk:
 - sapaan & tampilan (mis. Checklist Hari H menampilkan barang "Khusus Bride" / "Khusus Groom"),
-- label **CPW** (calon pengantin wanita) & **CPP** (calon pengantin pria) di Administrasi dan Tamu.
+- label **CPW** (calon pengantin wanita) & **CPP** (calon pengantin pria) di Tamu (pihak mempelai).
+  Administrasi dikerjakan berdua, jadi **tidak** dipisah per CPP/CPW (satu status bersama per dokumen).
 
 ---
 
@@ -174,7 +175,7 @@ Ringkasan: total tamu, per pihak, per sesi, cetak vs digital. Import dari kontak
 
 ### M6 · Administrasi Nikah — P1
 _Sheet: Administrasi._
-Checklist dokumen dengan **2 kolom centang: CPP & CPW** — surat pengantar RT/RW, fotokopi KTP/KK/akta/ijazah, KTP orang tua & saksi, formulir N1–N10, pas foto, meterai, surat keterangan sehat, dll. Item kondisional (duda/janda, di bawah umur, nikah di luar domisili) ditandai sebagai _opsional_.
+Checklist dokumen yang dikerjakan berdua, dengan **satu status bersama per dokumen** (Belum Mulai · Sedang Berproses · Selesai) — surat pengantar RT/RW, fotokopi KTP/KK/akta/ijazah, KTP orang tua & saksi, formulir N1–N10, pas foto, meterai, surat keterangan sehat, dll. Item kondisional (duda/janda, di bawah umur, nikah di luar domisili) ditandai sebagai _opsional_.
 
 ### M7 · Pre-Wedding & Lamaran — P2
 _Sheet: Pre Wedding Check List._
@@ -239,7 +240,7 @@ Wedding (tanggal, target budget, estimasi tamu, nama pasangan)
   ├─ Vendor           (kategori, finalChoice)
   │    └─ VendorComparison (venue/catering fields)
   ├─ Guest
-  ├─ AdminDocument    (cppDone, cpwDone)
+  ├─ AdminDocument    (status, deadline, pic, note)
   ├─ PreWeddingItem   (event)
   ├─ SeserahanItem    → Pic?
   ├─ SelfCareItem     (sessions[])

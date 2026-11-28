@@ -7,17 +7,20 @@
 
 ## 1. Tujuan
 
-Mengubah sheet Administrasi menjadi **checklist dokumen nikah yang bisa dilacak per calon pengantin (CPP & CPW)** dengan status yang jelas, supaya pasangan tahu persis: _dokumen apa yang sudah beres, apa yang sedang diurus, dan apa yang belum disentuh_ — sebelum mendaftar ke KUA.
+Mengubah sheet Administrasi menjadi **checklist dokumen nikah yang dikerjakan berdua** (calon pengantin wanita dan pria) dengan status yang jelas, supaya pasangan tahu persis: _dokumen apa yang sudah beres, apa yang sedang diurus, dan apa yang belum disentuh_ — sebelum mendaftar ke KUA.
+
+**Prinsip: satu dokumen, satu status bersama.** Dokumen diurus sebagai tim, jadi tidak ada kolom atau status terpisah untuk CPP dan CPW. Siapa yang mengurus dicatat lewat kolom **PIC** (mis. "Aku", "Pasangan", "Ibu"). Dokumen yang memang khusus satu pihak (mis. vaksin TT untuk CPW) cukup ditulis di nama dokumennya.
 
 **Yang berubah dari sheet**
 
 | Di sheet                                                  | Di web app                                                                 |
 | --------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Checkbox hanya centang / tidak                            | **3 status:** Belum Mulai · Sedang Berproses · Selesai                     |
+| Checkbox hanya centang / tidak, dua kolom (CPP & CPW)     | **Satu status bersama:** Belum Mulai · Sedang Berproses · Selesai          |
 | 23 item dalam satu daftar panjang                         | **Dikelompokkan** per tahap pengurusan (RT/RW → Kelurahan → KUA)           |
 | Item kondisional (N5, akta cerai, izin atasan) tetap tampil dan bikin progress "kurang" | Bisa ditandai **Tidak berlaku** dan **tidak dihitung** di progress |
 | Keterangan "N1, N2… diurus di Kelurahan" ada di footer    | Muncul sebagai **badge "Diurus di"** langsung di tiap item                 |
-| Tidak ada tenggat, PIC, atau catatan                      | Ada tenggat (H- otomatis), PIC, catatan                                    |
+| Tidak ada tenggat, PIC, atau catatan                      | Ada tenggat, PIC, catatan                                                  |
+| Baris "Lain-lain" tetap                                   | **Dokumen tambahan** buatan sendiri                                        |
 | "Daftar ke KUA" cuma dropdown                             | **Milestone** dengan tanggal, plus indikator **"Siap daftar KUA"**         |
 
 ---
@@ -25,16 +28,16 @@ Mengubah sheet Administrasi menjadi **checklist dokumen nikah yang bisa dilacak 
 ## 2. Struktur Halaman
 
 ### 2.1 Header ringkasan (selalu terlihat)
-- Judul **Administrasi** + progress ring besar: `selesai / berlaku` (mis. `14 / 21`).
-- Dua progress bar kecil: **CPP** dan **CPW** (nama asli pasangan, bukan cuma singkatan).
+- Judul **Administrasi** + progress ring besar: `selesai / berlaku` (mis. `14 / 21`) dan teks _"14 dari 21 dokumen selesai"_.
+- Satu progress bar.
 - Chip hitungan: `✓ Selesai 14` · `◐ Berproses 3` · `○ Belum 4` · `— Tidak berlaku 2`.
-- **Kartu "Siap daftar KUA":** berubah dari _"Belum siap — 7 dokumen lagi"_ menjadi _"Siap daftar! 🎉"_ saat semua item wajib Selesai. Ini ujung dari seluruh modul.
+- **Kartu "Siap daftar KUA":** berubah dari _"Belum siap — 7 dokumen lagi"_ menjadi _"Siap daftar! 🎉"_ saat semua dokumen wajib Selesai. Ini ujung dari seluruh modul.
+- **Kartu "Langkah berikutnya":** 1–2 dokumen paling mendesak (terlambat dulu, lalu yang sedang berproses, lalu yang belum).
 
 ### 2.2 Toolbar
 - **Filter status:** Semua · Belum · Berproses · Selesai.
-- **Filter pihak:** Semua · Punya saya · Punya pasangan. _"Punya saya"_ mengikuti role bride/groom saat onboarding (bride → kolom CPW).
-- **Cari** nama dokumen.
-- Tombol **+ Tambah dokumen** (item custom, mengganti baris "Lain-lain").
+- **Cari** nama dokumen, kode formulir (mis. "N1"), atau tempat pengurusan.
+- Tombol **+ Tambah dokumen**.
 
 ### 2.3 Daftar dokumen (dikelompokkan, bisa collapse)
 Tiap grup punya header: nama grup · mini progress · tombol **"Tandai semua selesai"**.
@@ -45,11 +48,11 @@ Tiap grup punya header: nama grup · mini progress · tombol **"Tandai semua sel
 | 2 | **Fotokopi dokumen**         | KTP (CPP & CPW) · KK (CPP & CPW) · Akta Kelahiran (CPP & CPW) · Ijazah terakhir (CPP & CPW) · KTP orang tua · Buku Nikah orang tua · KTP 2 orang saksi nikah                                             |
 | 3 | **Surat Kelurahan / Desa**   | Pengantar nikah (**N1**) · Permohonan kehendak nikah (**N2**) · Permohonan pencatatan isbat (**N3**) · Persetujuan kedua calon pengantin (**N4**) · Izin orang tua (**N5**)\* · Akta Cerai\* · Akta Kematian (**N6**)\* · Rekomendasi Nikah (**N10**)\* |
 | 4 | **Perlengkapan**             | Foto latar biru (2×3 = 4 lembar, 4×6 = 1 lembar) · Meterai 10.000                                                                                                                                       |
-| 5 | **Kesehatan**                | Surat Keterangan Sehat · Keterangan sudah vaksin TT (khusus CPW) · Sertifikat **ELSIMIL** (SIGA mobile)                                                                                                 |
-| 6 | **Pendaftaran & Lainnya**    | Daftar Online (simkah4.kemenag.go.id) · Surat Izin Atasan\* (calon TNI/POLRI) · item custom                                                                                                             |
+| 5 | **Kesehatan**                | Surat Keterangan Sehat · Keterangan sudah vaksin TT (CPW) · Sertifikat **ELSIMIL** (SIGA mobile)                                                                                                        |
+| 6 | **Pendaftaran & Lainnya**    | Daftar Online (simkah4.kemenag.go.id) · Surat Izin Atasan\* (calon TNI/POLRI) · dokumen tambahan                                                                                                        |
 | ★ | **Daftar ke KUA & Bimbingan** | Daftar ke KUA · Bimbingan pranikah _(lihat §4)_                                                                                                                                                         |
 
-`*` = **kondisional** (lihat §3.3). Pengelompokan di atas adalah usulan; isi item tidak diubah dari sheet, hanya diurutkan sesuai alur pengurusan.
+`*` = **kondisional** (lihat §3.3). Isi item tidak diubah dari sheet, hanya diurutkan sesuai alur pengurusan. Tulisan "(CPP & CPW)" pada nama dokumen tetap dipertahankan karena itu menjelaskan _isi_ dokumen (KTP kedua calon), bukan kolom status.
 
 ### 2.4 Footer
 Teks keterangan dari sheet, dibuat interaktif: **"N1, N2, N3, N4, N6, N10 diurus di Kantor Kelurahan"** + tombol **Buka SIMKAH ↗** (`https://simkah4.kemenag.go.id/`).
@@ -58,7 +61,7 @@ Teks keterangan dari sheet, dibuat interaktif: **"N1, N2, N3, N4, N6, N10 diurus
 
 ## 3. Perilaku Item
 
-### 3.1 Status (inti permintaan)
+### 3.1 Status
 
 | Status              | Ikon | Arti                                          | Hitung di progress |
 | ------------------- | ---- | --------------------------------------------- | ------------------ |
@@ -68,20 +71,16 @@ Teks keterangan dari sheet, dibuat interaktif: **"N1, N2, N3, N4, N6, N10 diurus
 | **Tidak berlaku**   | —    | Kondisional yang tidak relevan                | dikeluarkan dari total |
 
 **Interaksi tiga-status yang tetap terasa seperti centang:**
-- **Tap sekali** pada kotak → langsung **Selesai** (alur tercepat, sama seperti checkbox di sheet).
+- **Tap sekali** pada kotak → langsung **Selesai** (alur tercepat).
 - **Tap lagi** → kembali **Belum Mulai**.
-- **Tahan lama / klik panah kecil** → menu 3 pilihan (Belum / Berproses / Selesai) + Tidak berlaku.
+- **Panah kecil di sebelahnya** → menu 4 pilihan (Belum / Berproses / Selesai / Tidak berlaku).
 - Status selalu ditampilkan dengan **ikon + teks**, bukan warna saja (aksesibilitas).
 
-### 3.2 Status per pihak, status turunan per item
-Tiap item punya **status terpisah untuk CPP dan CPW** (seperti 2 kolom di sheet).
-Status gabungan item (untuk filter & ringkasan):
-- Dua-duanya Selesai → **Selesai**
-- Ada yang Berproses, atau baru satu pihak Selesai → **Sedang Berproses**
-- Dua-duanya Belum → **Belum Mulai**
+### 3.2 Satu status bersama
+Karena dikerjakan berdua, status disimpan **satu per dokumen**. Siapa pun dari pasangan yang mengubahnya, perubahan terlihat oleh keduanya (setelah ada backend; sementara disimpan di browser).
 
 ### 3.3 Item kondisional & profil administrasi
-Item bertanda `*` punya syarat. Agar tidak ada yang lupa **dan** tidak ada yang "dipaksa" mengisi, tambahkan **kartu "Profil Administrasi"** (4 toggle, diisi saat pertama membuka modul, bisa diubah kapan saja):
+Item bertanda `*` punya syarat. Agar tidak ada yang lupa **dan** tidak ada yang "dipaksa" mengisi, ada **kartu "Profil Administrasi"** (4 toggle, bisa diubah kapan saja):
 
 | Pertanyaan                               | Mengatur item                         |
 | ---------------------------------------- | ------------------------------------- |
@@ -90,23 +89,26 @@ Item bertanda `*` punya syarat. Agar tidak ada yang lupa **dan** tidak ada yang 
 | Mendaftar di KUA yang tidak sesuai alamat?| Rekomendasi Nikah **(N10)**          |
 | Ada calon yang TNI / POLRI?              | Surat Izin Atasan                     |
 
-Jawaban "Tidak" → item otomatis **Tidak berlaku** (tampil redup, bisa dibuka lagi). Jawaban "Ya" → item aktif dan wajib. Pengguna tetap bisa mengubah manual per item.
+Jawaban "Tidak" → item otomatis **Tidak berlaku** (tampil redup, statusnya terkunci). Jawaban "Ya" → item aktif dan wajib, dengan status terakhir yang tersimpan.
 
-### 3.4 Item satu pihak
-**Semua item dihitung per pasangan** (satu centang untuk CPP, satu untuk CPW), termasuk saksi, N4, meterai, dan daftar online. Satu-satunya pengecualian: **vaksin TT hanya CPW**. Item punya properti `appliesTo`: `both` · `cpp` · `cpw`. Sel yang tidak berlaku ditampilkan sebagai "—", bukan checkbox kosong.
+### 3.4 Dokumen tambahan
+Pengganti baris "Lain-lain". Pengguna bisa **menambah** dokumen sendiri (nama, kelompok, "Diurus di"), **mengubah namanya**, dan **menghapusnya**. Dokumen bawaan tidak bisa dihapus, hanya ditandai Tidak berlaku. Dokumen tambahan berlabel "Tambahan".
 
-### 3.5 Detail item (panel / bottom sheet saat dibuka)
+### 3.5 Panel detail (bottom sheet di mobile, panel samping di desktop)
+Dibuka dengan mengetuk nama dokumen.
+
 | Field            | Tipe                                                                 |
 | ---------------- | -------------------------------------------------------------------- |
-| Nama dokumen     | teks (bisa diedit hanya untuk item custom)                           |
-| Status CPP / CPW | 3 status                                                              |
+| Nama dokumen     | teks (hanya bisa diedit untuk dokumen tambahan)                      |
+| Status           | 4 pilihan                                                             |
 | **Diurus di**    | badge: RT/RW · Kelurahan · Kecamatan · KUA · Online · Mandiri        |
-| Kode formulir    | `N1`–`N10` (opsional)                                                 |
-| Tenggat          | tanggal → **H- dihitung otomatis** dari tanggal nikah                 |
-| PIC              | pilih dari daftar PIC (mis. orang tua yang mengurus)                  |
-| Tanggal selesai  | otomatis terisi saat status → Selesai                                 |
+| Kode formulir    | `N1`–`N10` (opsional, hanya bawaan)                                   |
+| Tenggat          | tanggal → ditampilkan "5 hari lagi" / "Hari ini" / "Terlambat 3 hari"|
+| PIC              | teks bebas dengan saran **Aku · Pasangan · Berdua** (lihat §11)      |
 | Catatan          | teks (mis. "KTP bapak masih dibawa Ibu")                              |
 | Lampiran         | foto/scan dokumen — **P2** (butuh storage)                            |
+
+> **Tenggat:** idealnya dihitung "H-" dari tanggal nikah. Selama tanggal nikah belum tersedia (butuh onboarding), tenggat dihitung terhadap hari ini.
 
 ---
 
@@ -116,11 +118,11 @@ Dua baris terakhir di sheet (dropdown "Not yet") dijadikan **milestone**, tampil
 
 | Milestone              | Status                                | Field tambahan                                         |
 | ---------------------- | ------------------------------------- | ------------------------------------------------------ |
-| **Daftar ke KUA**      | Belum · Berproses · Selesai           | Tanggal daftar · Nama KUA · Catatan nomor pendaftaran  |
-| **Bimbingan pranikah** | Belum · Berproses · Selesai           | Tanggal sesi · Tempat/penyelenggara · Sertifikat (P2)  |
+| **Daftar ke KUA**      | Belum · Berproses · Selesai           | Tanggal daftar                                          |
+| **Bimbingan pranikah** | Belum · Berproses · Selesai           | Tanggal sesi                                            |
 
-- Milestone **Daftar ke KUA** terkunci secara lunak: jika dokumen wajib belum beres, tampil peringatan _"Masih ada 7 dokumen belum selesai. Tetap tandai?"_ (tidak diblokir, hanya diingatkan).
-- Tenggat default yang disarankan: **mendaftar paling lambat 10 hari kerja sebelum akad** (aturan umum KUA — **verifikasi dengan KUA setempat**, bisa berbeda). Dapat diedit.
+- Milestone **Daftar ke KUA** terkunci secara lunak: jika dokumen wajib belum beres, tampil konfirmasi _"Masih ada 7 dokumen belum selesai. Tetap tandai?"_ (tidak diblokir, hanya diingatkan).
+- Petunjuk di kartu: **mendaftar umumnya paling lambat 10 hari kerja sebelum akad** (aturan umum KUA — **cek ke KUA setempat**, bisa berbeda).
 
 ---
 
@@ -128,11 +130,11 @@ Dua baris terakhir di sheet (dropdown "Not yet") dijadikan **milestone**, tampil
 
 | Mobile (< 768px)                                                                                             | Desktop (≥ 1024px)                                                             |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| **Card** per dokumen: nama, badge "Diurus di", dua chip status **CPP · CPW** (tap = ubah)                    | **Tabel** meniru sheet asli: kolom Dokumen · Diurus di · CPP · CPW · Tenggat · PIC |
-| Grup = accordion, header sticky berisi progress                                                              | Grup = section dengan header baris berwarna                                    |
-| Detail item = **bottom sheet** full-height                                                                   | Detail item = **panel samping**                                                |
-| Ringkasan atas: ring + dua bar ditumpuk, chip hitungan scroll horizontal                                     | Ringkasan atas satu baris 4 kolom                                              |
-| Tombol sentuh ≥ 44px; chip status bisa di-tap tanpa membuka card                                             | Hover menampilkan tooltip status; navigasi keyboard penuh (Tab / Space / Enter)|
+| **Card** per dokumen: nama, badge "Diurus di", satu tombol status (tap = ubah)                               | **Tabel** meniru sheet asli: kolom Dokumen · Diurus di · Status                |
+| Grup = accordion dengan header progress                                                                       | Grup = section dengan header baris berwarna                                    |
+| Detail dokumen = **bottom sheet** full-height                                                                 | Detail dokumen = **panel samping**                                             |
+| Ringkasan atas: ring + bar ditumpuk, chip hitungan membungkus                                                | Ringkasan atas dua kolom                                                       |
+| Tombol sentuh ≥ 44px; tombol status bisa di-tap tanpa membuka detail                                         | Navigasi keyboard penuh (Tab / Space / Enter / Esc)                            |
 
 Wajib dites di lebar **360px** dan **1440px**.
 
@@ -140,25 +142,22 @@ Wajib dites di lebar **360px** dan **1440px**.
 
 ## 6. Sentuhan "Masterpiece"
 
-Hal-hal kecil yang membuat modul ini terasa dirancang, bukan sekadar daftar:
-
-1. **"Langkah berikutnya"** — satu kartu di atas yang menunjuk 1–2 dokumen paling mendesak (tenggat terdekat / sudah Berproses paling lama). Pasangan tidak perlu menelusuri 23 baris.
+1. **"Langkah berikutnya"** — satu kartu di atas yang menunjuk 1–2 dokumen paling mendesak. Pasangan tidak perlu menelusuri 23 baris.
 2. **Satu klik untuk grup** — _"Tandai semua selesai"_ per grup (mis. semua fotokopi sudah dijilid).
 3. **Perayaan halus saat 100%** — kartu "Siap daftar KUA" berubah dengan animasi singkat (hormati `prefers-reduced-motion`).
-4. **Kolom "saya" menonjol** — kolom milik user yang sedang login diberi aksen, kolom pasangan lebih redup, sehingga tidak salah centang.
-5. **Aktivitas bersama** — _"Dimas menandai KK selesai · 2 jam lalu"_ (data sudah terbagi ke pasangan lewat Wedding). Cukup 1 baris di bawah tiap item atau di header.
-6. **Peta pengurusan** — di bagian atas daftar, strip 3 langkah: `RT/RW → Kelurahan → KUA`, masing-masing dengan progress. Menjelaskan _urutan_ pengurusan, yang tidak ada di sheet.
-7. **Tautan keluar yang berguna** — tombol langsung ke SIMKAH; di item Elsimil, tautan ke SIGA.
-8. **Empty state** hangat untuk filter tanpa hasil, mis. _"Semua dokumen CPP sudah selesai 🎉"_.
-9. **Ingatkan sebelum terlambat** — item yang lewat tenggat tampil dengan label "Terlambat 3 hari"; muncul juga di "to-do minggu ini" di Dashboard.
+4. **PIC cepat** — saran "Aku / Pasangan / Berdua" supaya pembagian tugas berdua tercatat tanpa mengetik panjang.
+5. **Aktivitas bersama** — _"Dimas menandai KK selesai · 2 jam lalu"_ (butuh backend; **P2**).
+6. **Tautan keluar yang berguna** — tombol langsung ke SIMKAH.
+7. **Empty state** hangat untuk filter tanpa hasil, mis. _"Tidak ada dokumen di filter ini. Semua sudah selesai 🎉"_.
+8. **Ingatkan sebelum terlambat** — dokumen yang lewat tenggat tampil dengan label "Terlambat 3 hari" dan naik ke "Langkah berikutnya"; nanti juga muncul di "to-do minggu ini" di Dashboard.
 
 ---
 
 ## 7. Keterhubungan Modul
 
 ```
-Tanggal nikah ──▶ H- tenggat tiap item
-PIC ──▶ kolom PIC
+Tanggal nikah ──▶ H- tenggat tiap item (setelah onboarding ada)
+PIC ──▶ kolom PIC (nanti: pilihan dari daftar PIC di Pengaturan)
 Administrasi ──▶ Dashboard : progress ring + "Siap daftar KUA" + item terlambat
 Administrasi ──▶ Budget    : (opsional P2) biaya administrasi (meterai, fotokopi, vaksin) → kategori "Administrasi & Legal"
 Administrasi ──▶ Checklist : item Checklist kategori "Legal & Administrasi" menautkan ke modul ini (tidak diinput dua kali)
@@ -168,26 +167,22 @@ Administrasi ──▶ Checklist : item Checklist kategori "Legal & Administrasi
 
 ## 8. Model Data
 
-Selaras dengan `AdminDocument` di SPEC §8, diperluas:
+Selaras dengan `AdminDocument` di SPEC §8:
 
 ```ts
-type AdminStatus = "belum" | "proses" | "selesai" | "na";   // na = tidak berlaku
+type Status = "belum" | "proses" | "selesai" | "na";   // na = tidak berlaku
 
 type AdminDocument = {
   id: string;
   weddingId: string;
-  group: "rt-rw" | "fotokopi" | "kelurahan" | "perlengkapan"
-       | "kesehatan" | "pendaftaran" | "kua";
+  group: "rt-rw" | "fotokopi" | "kelurahan" | "perlengkapan" | "kesehatan" | "pendaftaran";
   title: string;                       // "Fotokopi KTP (CPP & CPW)"
   formCode?: "N1" | "N2" | "N3" | "N4" | "N5" | "N6" | "N10";
-  handledAt?: "rt-rw" | "kelurahan" | "kecamatan" | "kua" | "online" | "mandiri";
-  appliesTo: "both" | "cpp" | "cpw";
+  handledAt: "RT/RW" | "Kelurahan" | "Kecamatan" | "KUA" | "Online" | "Mandiri";
   conditionKey?: "under21" | "divorcedOrWidowed" | "outOfDomicile" | "military"; // terhubung ke Profil Administrasi
-  cppStatus: AdminStatus;
-  cpwStatus: AdminStatus;
-  deadline?: string;                   // ISO date; H- dihitung di UI
-  picId?: string;
-  completedAt?: { cpp?: string; cpw?: string };
+  status: Status;                      // SATU status bersama
+  deadline?: string;                   // ISO date
+  pic?: string;                        // nama bebas; nanti picId
   note?: string;
   isCustom: boolean;
   sortOrder: number;
@@ -202,18 +197,17 @@ type AdminProfile = {                  // 1 baris per Wedding
 
 type AdminMilestone = {                // "Daftar ke KUA" & "Bimbingan pranikah"
   key: "daftar-kua" | "bimbingan";
-  status: Exclude<AdminStatus, "na">;
+  status: "belum" | "proses" | "selesai";
   date?: string;
-  place?: string;
-  note?: string;
 };
 ```
 
 **Rumus progress** (satu sumber kebenaran, dipakai Dashboard juga):
 ```
-sel berlaku  = semua (item × pihak) yang appliesTo-nya mencakup pihak tsb dan status ≠ "na"
-progress     = jumlah sel "selesai" / jumlah sel berlaku
-siapDaftarKua = semua sel berlaku berstatus "selesai"
+dokumen berlaku = semua dokumen dengan status efektif ≠ "na"
+                  (status efektif = "na" bila conditionKey ada dan toggle profilnya mati)
+progress        = jumlah dokumen "selesai" / jumlah dokumen berlaku
+siapDaftarKua   = semua dokumen berlaku berstatus "selesai"
 ```
 
 ---
@@ -222,45 +216,47 @@ siapDaftarKua = semua sel berlaku berstatus "selesai"
 
 23 item dari sheet dimasukkan apa adanya (nama tidak diubah), dengan pemetaan:
 
-| Item                                          | group        | appliesTo | handledAt  | formCode | kondisi            |
-| --------------------------------------------- | ------------ | --------- | ---------- | -------- | ------------------ |
-| Surat pengantar dari RT/RW                    | rt-rw        | both      | rt-rw      | —        | —                  |
-| Fotokopi KTP / KK / Akta Kelahiran / Ijazah   | fotokopi     | both      | mandiri    | —        | —                  |
-| Fotokopi KTP / Buku Nikah orang tua           | fotokopi     | both      | mandiri    | —        | —                  |
-| Fotokopi KTP 2 orang saksi nikah              | fotokopi     | both      | mandiri    | —        | —                  |
-| Surat pengantar nikah Kepala Desa/Lurah       | kelurahan    | both      | kelurahan  | N1       | —                  |
-| Surat permohonan kehendak nikah               | kelurahan    | both      | kelurahan  | N2       | —                  |
-| Surat permohonan pencatatan isbat             | kelurahan    | both      | kelurahan  | N3       | —                  |
-| Surat persetujuan kedua calon pengantin       | kelurahan    | both      | kelurahan  | N4       | —                  |
-| Surat izin orang tua                          | kelurahan    | both      | kelurahan  | N5       | `under21`          |
-| Surat Akta Cerai                              | kelurahan    | both      | mandiri    | —        | `divorcedOrWidowed`|
-| Surat Akta Kematian                           | kelurahan    | both      | kelurahan  | N6       | `divorcedOrWidowed`|
-| Surat Rekomendasi Nikah                       | kelurahan    | both      | kecamatan  | N10      | `outOfDomicile`    |
-| Foto latar biru                               | perlengkapan | both      | mandiri    | —        | —                  |
-| Meterai 10.000                                | perlengkapan | both      | mandiri    | —        | —                  |
-| Surat Keterangan Sehat                        | kesehatan    | both      | mandiri    | —        | —                  |
-| Keterangan sudah vaksin TT                    | kesehatan    | cpw       | mandiri    | —        | —                  |
-| Sertifikat ELSIMIL (SIGA mobile)              | kesehatan    | both      | online     | —        | —                  |
-| Daftar Online (simkah4.kemenag.go.id)         | pendaftaran  | both      | online     | —        | —                  |
-| Surat Izin Atasan (TNI/POLRI)                 | pendaftaran  | both      | mandiri    | —        | `military`         |
+| Item                                          | group        | handledAt  | formCode | kondisi            |
+| --------------------------------------------- | ------------ | ---------- | -------- | ------------------ |
+| Surat pengantar dari RT/RW                    | rt-rw        | RT/RW      | —        | —                  |
+| Fotokopi KTP / KK / Akta Kelahiran / Ijazah (CPP & CPW) | fotokopi | Mandiri | —   | —                  |
+| Fotokopi KTP / Buku Nikah (Orang tua)         | fotokopi     | Mandiri    | —        | —                  |
+| Fotokopi KTP 2 orang saksi nikah              | fotokopi     | Mandiri    | —        | —                  |
+| Surat pengantar nikah Kepala Desa/Lurah       | kelurahan    | Kelurahan  | N1       | —                  |
+| Surat permohonan kehendak nikah               | kelurahan    | Kelurahan  | N2       | —                  |
+| Surat permohonan pencatatan isbat             | kelurahan    | Kelurahan  | N3       | —                  |
+| Surat persetujuan kedua calon pengantin       | kelurahan    | Kelurahan  | N4       | —                  |
+| Surat izin orang tua                          | kelurahan    | Kelurahan  | N5       | `under21`          |
+| Surat Akta Cerai                              | kelurahan    | Mandiri    | —        | `divorcedOrWidowed`|
+| Surat Akta Kematian                           | kelurahan    | Kelurahan  | N6       | `divorcedOrWidowed`|
+| Surat Rekomendasi Nikah                       | kelurahan    | Kecamatan  | N10      | `outOfDomicile`    |
+| Foto latar biru                               | perlengkapan | Mandiri    | —        | —                  |
+| Meterai 10.000                                | perlengkapan | Mandiri    | —        | —                  |
+| Surat Keterangan Sehat                        | kesehatan    | Mandiri    | —        | —                  |
+| Keterangan sudah vaksin TT (CPW)              | kesehatan    | Mandiri    | —        | —                  |
+| Sertifikat ELSIMIL (SIGA mobile)              | kesehatan    | Online     | —        | —                  |
+| Daftar Online (simkah4.kemenag.go.id)         | pendaftaran  | Online     | —        | —                  |
+| Surat Izin Atasan (TNI/POLRI)                 | pendaftaran  | Mandiri    | —        | `military`         |
 
-> Semua item per pasangan (`both`) kecuali vaksin TT (`cpw`). Kolom `handledAt` adalah pemetaan dari sheet dan keterangan di footer-nya; pengguna bisa mengubahnya per item.
+> Kolom `handledAt` adalah pemetaan dari sheet dan keterangan di footer-nya; pengguna bisa memakai dokumen tambahan jika ada yang kurang.
 
 ---
 
 ## 10. Kriteria Selesai (Acceptance)
 
-- [ ] Halaman `/app/administrasi` memuat 23 item default + 2 milestone, terkelompok sesuai §2.3. Branch: `fitur/sasa-administrator`.
-- [ ] Tap checkbox mengubah status ke **Selesai**; menu memberi pilihan **Belum / Berproses / Selesai / Tidak berlaku**.
-- [ ] CPP dan CPW punya status terpisah; item `cpw`-only menampilkan "—" di kolom CPP.
-- [ ] Profil Administrasi (4 toggle) mengaktifkan/menonaktifkan item kondisional dan progress ikut berubah.
-- [ ] Progress ring, bar CPP/CPW, dan chip hitungan konsisten dengan rumus §8.
-- [ ] Kartu **"Siap daftar KUA"** berubah saat semua sel berlaku Selesai.
-- [ ] Filter status, filter pihak, dan pencarian bekerja bersamaan.
-- [ ] Item custom bisa ditambah, diubah, dihapus; item default tidak bisa dihapus (hanya ditandai Tidak berlaku).
-- [ ] Layout card di 360px dan tabel di 1440px, tanpa scroll horizontal di mobile.
-- [ ] Navigasi keyboard penuh; status tidak hanya dibedakan oleh warna; tombol ≥ 44px di mobile.
-- [ ] Mengikuti design token di `src/app/globals.css` (blush / butter / sage / lilac + ink): Belum = netral, Berproses = butter, Selesai = sage.
+- [x] Halaman `/app/administrasi` memuat 23 item default + 2 milestone, terkelompok sesuai §2.3. Branch: `fitur/sasa-administrator`.
+- [x] Tap kotak mengubah status ke **Selesai**; menu memberi pilihan **Belum / Berproses / Selesai / Tidak berlaku**.
+- [x] Setiap dokumen hanya punya **satu status bersama**; tidak ada kolom CPP/CPW.
+- [x] Profil Administrasi (4 toggle) mengaktifkan/menonaktifkan item kondisional dan progress ikut berubah.
+- [x] Progress ring, bar, dan chip hitungan konsisten dengan rumus §8.
+- [x] Kartu **"Siap daftar KUA"** berubah saat semua dokumen berlaku Selesai.
+- [x] Filter status dan pencarian bekerja bersamaan.
+- [x] Dokumen tambahan bisa ditambah, diubah, dihapus; dokumen bawaan tidak bisa dihapus.
+- [x] Panel detail berisi status, tenggat, PIC, catatan.
+- [x] Data tersimpan di browser dan tetap ada setelah refresh; data lama berformat per-pihak dimigrasi otomatis.
+- [ ] Layout card di 360px dan tabel di 1440px dicek di browser, tanpa scroll horizontal di mobile.
+- [ ] Navigasi keyboard penuh; status tidak hanya dibedakan oleh warna; tombol ≥ 44px di mobile (sudah dibuat, belum diuji di browser).
+- [ ] Mengikuti design token `globals.css` dari design system (sementara memakai token lokal `administrasi.css`).
 
 ---
 
@@ -268,10 +264,10 @@ siapDaftarKua = semua sel berlaku berstatus "selesai"
 
 | Topik                         | Keputusan                                                                                          |
 | ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| Item per pasangan             | Semua item dihitung per pasangan (CPP & CPW), kecuali vaksin TT yang hanya CPW.                    |
+| Status per pihak              | **Dihapus.** Dokumen dikerjakan berdua, jadi satu status bersama per dokumen. Tidak ada kolom/filter CPP dan CPW. |
 | "Berproses" di progress       | Dihitung 0. Hanya "Selesai" yang menambah progress.                                                |
 | Cakupan dokumen               | Versi KUA (akad) saja untuk rilis ini. Versi pemberkatan / catatan sipil ditunda.                  |
 | Lampiran foto/scan            | P2, menunggu keputusan backend & storage di SPEC §12.                                              |
-| Tenggat default KUA           | 10 hari kerja sebelum akad, bisa diedit pengguna. Teks UI menyarankan cek ke KUA setempat.         |
-| PIC                           | Hanya nama, sesuai SPEC §2. Tidak ada pengingat ke PIC. Sebelum modul Pengaturan (daftar PIC) ada, kolom PIC berupa teks bebas; nanti diganti pilihan dari daftar PIC. |
+| Tenggat default KUA           | 10 hari kerja sebelum akad (petunjuk di kartu milestone). Teks UI menyarankan cek ke KUA setempat. |
+| PIC                           | Hanya nama, sesuai SPEC §2. Tidak ada pengingat ke PIC. Sebelum modul Pengaturan (daftar PIC) ada, kolom PIC berupa teks bebas dengan saran Aku / Pasangan / Berdua; nanti diganti pilihan dari daftar PIC. |
 | Nama branch                   | `fitur/sasa-administrator` dipakai untuk M6 Administrasi (sama dengan `fitur/administrasi` di SPEC §11). |
