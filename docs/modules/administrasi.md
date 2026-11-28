@@ -39,12 +39,15 @@ Tab berada tepat di bawah judul halaman. Tiap tab menampilkan progress sendiri (
 | Status yang ditampilkan     | **Gabungan:** semua pihak selesai → Selesai; ada yang berjalan/selesai → Berproses; belum ada → Belum | Status pihak itu saja                                  |
 | Mengetuk kotak status       | Mengubah **kedua pihak sekaligus** (hanya pihak yang berlaku untuk dokumen itu)     | Mengubah **pihak itu saja**                                        |
 | "Tandai semua selesai" grup | Untuk kedua pihak                                                                   | Untuk pihak itu                                                    |
-| Progress ring, bar, chip    | Dihitung dari status gabungan per dokumen                                           | Dihitung dari status pihak itu                                     |
+| Progress ring, bar, chip, progress grup | **Penjumlahan tab Pria + tab Wanita** (mis. Pria 0/17 + Wanita 1/18 = **1/35**) | Dihitung dari dokumen pihak itu                          |
+| Filter status               | Dokumen cocok bila **salah satu** pihak berstatus itu                               | Status pihak itu                                                   |
 | "Langkah berikutnya"        | Dari status gabungan                                                                | Dari status pihak itu                                              |
 
 **Catatan penting**
 - Kartu **"Siap daftar KUA"** selalu memakai tampilan **Semua**, apa pun tab yang sedang dibuka: siap hanya jika semua dokumen berlaku sudah Selesai untuk kedua pihak.
-- Contoh status gabungan: KTP Calon Pengantin Pria sudah Selesai, milik Calon Pengantin Wanita belum → di tab **Semua** tampil **Berproses**; di tab Pria **Selesai**; di tab Wanita **Belum Mulai**.
+- **Tab Semua selalu representatif dari tab Pria dan Wanita.** Setiap perubahan di salah satu tab langsung tercermin di angka Semua, karena Semua adalah penjumlahan keduanya. Contoh: Wanita menyelesaikan 1 dokumen → tab Wanita **1/18**, tab Pria **0/17**, tab Semua **1/35**.
+- Contoh status gabungan di baris: KTP Calon Pengantin Pria sudah Selesai, milik Calon Pengantin Wanita belum → di tab **Semua** baris tampil **Berproses** dengan keterangan kecil _"Pria selesai"_; di tab Pria **Selesai**; di tab Wanita **Belum Mulai**.
+- Angka Semua menghitung dokumen **per calon pengantin** (KTP Pria dan KTP Wanita dihitung dua dokumen), sehingga total Semua = total Pria + total Wanita. Teks di ringkasan menjelaskannya: _"Gabungan: 17 dokumen Pria + 18 dokumen Wanita"_.
 - Di **panel detail** (§3.5), tab Semua menampilkan penjelasan: _"Saat ini: Calon Pengantin Pria Selesai · Calon Pengantin Wanita Belum Mulai"_, supaya status gabungan tidak membingungkan.
 
 ---
@@ -242,12 +245,19 @@ tab Semua       → set cppStatus dan cpwStatus (hanya pihak yang berlaku untuk 
 tab Pria/Wanita → set status pihak itu saja
 ```
 
-**Rumus progress** (per dokumen pada tab tertentu; dipakai Dashboard untuk tab Semua)
+**Rumus progress** (dipakai Dashboard untuk tab Semua)
 ```
-dokumen berlaku = dokumen dengan viewStatus ≠ null dan ≠ "na"
-progress        = jumlah dokumen "selesai" / jumlah dokumen berlaku
-siapDaftarKua   = progress tab Semua: semua dokumen berlaku berstatus "selesai"
+tab Pria / Wanita:
+  dokumen berlaku = dokumen dengan viewStatus ≠ null dan ≠ "na"
+  progress        = jumlah dokumen "selesai" / jumlah dokumen berlaku
+
+tab Semua  =  PENJUMLAHAN tab Pria + tab Wanita (done, total, proses, belum, na masing-masing dijumlah)
+              contoh: Pria 0/17 + Wanita 1/18 = 1/35
+
+siapDaftarKua = progress Semua: done == total  (artinya semua dokumen berlaku selesai untuk kedua pihak)
 ```
+
+**Filter status di tab Semua** memakai `matchesStatus`: dokumen cocok bila salah satu pihak yang berlaku berstatus itu.
 
 ---
 
@@ -289,7 +299,7 @@ siapDaftarKua   = progress tab Semua: semua dokumen berlaku berstatus "selesai"
 - [x] Dokumen khusus satu pihak (vaksin TT) hanya muncul di tab Wanita dan tab Semua.
 - [x] Tap kotak mengubah status ke **Selesai**; menu memberi pilihan **Belum / Berproses / Selesai / Tidak berlaku**.
 - [x] Profil Administrasi (4 toggle) mengaktifkan/menonaktifkan item kondisional di semua tab dan progress ikut berubah.
-- [x] Progress ring, bar, chip, dan progress per tab konsisten dengan rumus §8.
+- [x] Progress ring, bar, chip, dan progress per tab konsisten dengan rumus §8; angka tab Semua selalu sama dengan jumlah tab Pria + tab Wanita.
 - [x] Kartu **"Siap daftar KUA"** selalu memakai gabungan dan berubah saat semua dokumen berlaku Selesai.
 - [x] Filter status dan pencarian bekerja bersamaan dengan tab.
 - [x] Dokumen tambahan bisa ditambah (termasuk pilihan muncul di tab mana), diubah, dihapus; dokumen bawaan tidak bisa dihapus.
@@ -307,6 +317,7 @@ siapDaftarKua   = progress tab Semua: semua dokumen berlaku berstatus "selesai"
 | ----------------------------- | -------------------------------------------------------------------------------------------------- |
 | Tampilan per pihak            | **Tiga tab: Semua · Calon Pengantin Pria · Calon Pengantin Wanita.** Di tiap tab dokumen hanya punya satu status; tab Semua = gabungan keduanya. Tidak ada kolom CPP/CPW per dokumen. |
 | Nama dokumen                  | **Tanpa keterangan CPP/CPW** (mis. "Fotokopi KTP", bukan "Fotokopi KTP (CPP & CPW)"). Pembagian per pihak hanya lewat tab. |
+| Angka di tab Semua            | **Penjumlahan tab Pria + tab Wanita**, supaya setiap perubahan di salah satu tab langsung terlihat di Semua. |
 | Mengubah dari tab Semua       | Mengubah kedua pihak sekaligus.                                                                    |
 | "Siap daftar KUA"             | Selalu dihitung dari tampilan Semua.                                                               |
 | "Berproses" di progress       | Dihitung 0. Hanya "Selesai" yang menambah progress.                                                |

@@ -274,13 +274,48 @@ export function applyStatus(
   return { ...statuses, [doc.id]: next };
 }
 
-/** Hitung progress per dokumen pada tampilan tertentu. "Berproses" dihitung 0. */
+/**
+ * Cocokkan satu dokumen dengan filter status pada tampilan tertentu.
+ * Tab pihak: status pihak itu. Tab Semua: cocok bila SALAH SATU pihak yang
+ * berlaku berstatus itu, sehingga konsisten dengan hitungan gabungan.
+ */
+export function matchesStatus(
+  doc: AdminDocument,
+  statuses: StatusMap,
+  profile: AdminProfile,
+  view: View,
+  wanted: Status,
+): boolean {
+  if (view !== "all") return viewStatus(doc, statuses, profile, view) === wanted;
+  return (["cpp", "cpw"] as Party[]).some(
+    (party) => cellStatus(doc, party, statuses, profile) === wanted,
+  );
+}
+
+/**
+ * Hitung progress pada tampilan tertentu. "Berproses" dihitung 0.
+ *
+ * Tab Pria / Wanita: satu hitungan per dokumen milik pihak itu.
+ * Tab Semua: PENJUMLAHAN tab Pria + tab Wanita, jadi setiap perubahan di salah
+ * satu tab langsung tercermin di Semua (mis. Pria 0/17 + Wanita 1/18 = 1/35).
+ */
 export function computeProgress(
   docs: AdminDocument[],
   statuses: StatusMap,
   profile: AdminProfile,
   view: View = "all",
 ): Progress {
+  if (view === "all") {
+    const a = computeProgress(docs, statuses, profile, "cpp");
+    const b = computeProgress(docs, statuses, profile, "cpw");
+    return {
+      done: a.done + b.done,
+      total: a.total + b.total,
+      proses: a.proses + b.proses,
+      belum: a.belum + b.belum,
+      na: a.na + b.na,
+    };
+  }
   const p: Progress = { done: 0, total: 0, proses: 0, belum: 0, na: 0 };
   for (const doc of docs) {
     const s = viewStatus(doc, statuses, profile, view);

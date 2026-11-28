@@ -28,6 +28,7 @@ import {
   daysBetween,
   deadlineLabel,
   initialStatuses,
+  matchesStatus,
   viewStatus,
   type AdminDocument,
   type AdminProfile,
@@ -68,11 +69,14 @@ const FIELD =
 
 const ROW_GRID = "lg:grid-cols-[minmax(0,1fr)_110px_220px]";
 
-const VIEW_HINT: Record<View, string> = {
-  all: "Gabungan Calon Pengantin Pria dan Wanita",
-  cpp: "Hanya dokumen Calon Pengantin Pria",
-  cpw: "Hanya dokumen Calon Pengantin Wanita",
-};
+const PARTY_SHORT: Record<Party, string> = { cpp: "Pria", cpw: "Wanita" };
+
+function viewHint(view: View, byView: Record<View, Progress>): string {
+  if (view === "all") {
+    return `Gabungan: ${byView.cpp.total} dokumen Pria + ${byView.cpw.total} dokumen Wanita`;
+  }
+  return `Hanya dokumen ${VIEW_LABEL[view]}`;
+}
 
 type StatusFilter = "all" | "belum" | "proses" | "selesai";
 
@@ -172,10 +176,7 @@ function AdministrasiContent() {
   const statusOf = (d: AdminDocument) => viewStatus(d, statuses, profile, view);
 
   // "Siap daftar KUA" selalu memakai gabungan keduanya, apa pun tab yang aktif.
-  const remainingOverall = docs.filter((d) => {
-    const s = viewStatus(d, statuses, profile, "all");
-    return s !== null && s !== "selesai" && s !== "na";
-  });
+  const remainingOverall = overall.total - overall.done;
   const ready = overall.total > 0 && overall.done === overall.total;
 
   function setStatus(doc: AdminDocument, status: Status) {
@@ -234,7 +235,7 @@ function AdministrasiContent() {
       status === "selesai" &&
       !ready &&
       !window.confirm(
-        `Masih ada ${remainingOverall.length} dokumen yang belum selesai. Tetap tandai selesai?`,
+        `Masih ada ${remainingOverall} dokumen yang belum selesai. Tetap tandai selesai?`,
       )
     ) {
       return;
@@ -254,7 +255,9 @@ function AdministrasiContent() {
   function isVisible(doc: AdminDocument): boolean {
     const s = statusOf(doc);
     if (s === null) return false; // dokumen tidak berlaku untuk pihak di tab ini
-    if (statusFilter !== "all" && s !== statusFilter) return false;
+    if (statusFilter !== "all" && !matchesStatus(doc, statuses, profile, view, statusFilter)) {
+      return false;
+    }
     if (q) {
       const hay = `${doc.title} ${doc.formCode ?? ""} ${doc.handledAt}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -316,7 +319,7 @@ function AdministrasiContent() {
                 <ProgressRing done={progress.done} total={progress.total} />
                 <div className="w-full">
                   <p className="text-sm font-medium text-[var(--adm-ink-soft)]">
-                    {VIEW_HINT[view]}
+                    {viewHint(view, progressByView)}
                   </p>
                   <p className="text-lg font-semibold">
                     {progress.done} dari {progress.total} dokumen selesai
@@ -348,7 +351,7 @@ function AdministrasiContent() {
                 <p className="mt-1 text-xl font-semibold">
                   {ready
                     ? "Siap daftar! 🎉"
-                    : `Belum siap — ${remainingOverall.length} dokumen lagi`}
+                    : `Belum siap — ${remainingOverall} dokumen lagi`}
                 </p>
                 <p className="mt-1 text-sm opacity-80">
                   {ready
@@ -544,6 +547,11 @@ function AdministrasiContent() {
                               <StatusCell
                                 doc={doc}
                                 status={s}
+                                hint={
+                                  view === "all"
+                                    ? mixedHint(doc, statuses, profile)
+                                    : undefined
+                                }
                                 lockedByProfile={
                                   doc.conditionKey !== undefined &&
                                   !profile[doc.conditionKey]
@@ -680,16 +688,34 @@ function groupProgress(
   profile: AdminProfile,
   view: View,
 ) {
+  // Tab Semua = jumlah tab Pria + tab Wanita (sama seperti progress utama).
+  const views: View[] = view === "all" ? ["cpp", "cpw"] : [view];
   let done = 0;
   let total = 0;
   for (const doc of docs) {
     if (doc.group !== group) continue;
-    const s = viewStatus(doc, statuses, profile, view);
-    if (s === null || s === "na") continue;
-    total += 1;
-    if (s === "selesai") done += 1;
+    for (const v of views) {
+      const s = viewStatus(doc, statuses, profile, v);
+      if (s === null || s === "na") continue;
+      total += 1;
+      if (s === "selesai") done += 1;
+    }
   }
   return { done, total };
+}
+
+/** Di tab Semua: bila baru satu pihak yang selesai, sebutkan siapa (mis. "Wanita selesai"). */
+function mixedHint(
+  doc: AdminDocument,
+  statuses: StatusMap,
+  profile: AdminProfile,
+): string | undefined {
+  const cells = (["cpp", "cpw"] as Party[])
+    .map((party) => ({ party, s: cellStatus(doc, party, statuses, profile) }))
+    .filter((x): x is { party: Party; s: Status } => x.s !== null && x.s !== "na");
+  if (cells.length !== 2) return undefined;
+  const done = cells.filter((x) => x.s === "selesai");
+  return done.length === 1 ? `${PARTY_SHORT[done[0].party]} selesai` : undefined;
 }
 
 /** Tiga tampilan: Semua (gabungan) · Calon Pengantin Pria · Calon Pengantin Wanita. */
@@ -952,6 +978,7 @@ function Segmented({
 function StatusCell({
   doc,
   status,
+  hint,
   lockedByProfile,
   menuId,
   openMenu,
@@ -960,6 +987,8 @@ function StatusCell({
 }: {
   doc: AdminDocument;
   status: Status;
+  /** Keterangan kecil di bawah status (tab Semua, saat baru satu pihak selesai). */
+  hint?: string;
   /** Item kondisional yang dimatikan lewat Profil Administrasi. */
   lockedByProfile: boolean;
   menuId: string;
@@ -992,7 +1021,7 @@ function StatusCell({
         <button
           type="button"
           onClick={() => onSet(status === "selesai" ? "belum" : "selesai")}
-          aria-label={`${STATUS_LABEL[status]}: ${doc.title}. Ketuk untuk ${
+          aria-label={`${STATUS_LABEL[status]}${hint ? ` (${hint})` : ""}: ${doc.title}. Ketuk untuk ${
             status === "selesai" ? "batalkan" : "tandai selesai"
           }`}
           className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-l-xl px-3 text-left text-sm ${STATUS_STYLE[status]}`}
@@ -1000,7 +1029,10 @@ function StatusCell({
           <span aria-hidden className="w-4 text-center">
             {STATUS_ICON[status]}
           </span>
-          <span className="truncate font-medium">{STATUS_LABEL[status]}</span>
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate font-medium">{STATUS_LABEL[status]}</span>
+            {hint && <span className="truncate text-xs opacity-80">{hint}</span>}
+          </span>
         </button>
         <button
           type="button"
