@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup Pre-Wedding Checklist v2 (throwaway)</title>
+<style>
+  :root{
+    --bg:#fbf7f4; --card:#ffffff; --ink:#2a2428; --muted:#7a6f75; --line:#eadfe0;
+    --blush:#f6d9de; --butter:#faefc8; --sage:#d9e8d6; --lilac:#e4dcf3;
+    --accent:#b4536a; --accent-ink:#ffffff;
+    --grey:#cfc6ca; --amber:#e8b23a; --green:#5da36b;
+    --serif:Georgia,"Times New Roman",serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45}
+  h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0}
+  .banner{background:var(--butter);padding:8px 16px;font-size:13px;text-align:center}
+  .tabs{display:flex;gap:8px;justify-content:center;padding:14px 16px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}
+  .tabs button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+  .screen{display:none;max-width:760px;margin:0 auto;padding:8px 16px 64px}
+  .screen.on{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+  .muted{color:var(--muted);font-size:13px}
+  .row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:12px 20px;font:inherit;min-height:44px;cursor:pointer}
+  .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  .btn.sm{padding:8px 14px;min-height:40px;font-size:14px}
+  .opt{border:1px solid var(--line);background:var(--card);padding:10px 14px;border-radius:12px;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+  .opt.sel{background:var(--blush);border-color:var(--accent)}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:inline-block;font-size:12px;padding:3px 10px;border-radius:99px;background:var(--lilac);white-space:nowrap}
+  .q{margin:18px 0}.q label{display:block;font-weight:600;margin-bottom:8px}
+  input.f{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;min-height:44px;background:var(--card)}
+
+  /* HERO */
+  .hero{display:flex;gap:20px;align-items:center;background:linear-gradient(135deg,var(--blush),var(--butter));border:0}
+  .ring{--p:12;width:104px;height:104px;border-radius:50%;flex:none;display:grid;place-items:center;
+    background:conic-gradient(var(--accent) calc(var(--p)*1%),rgba(255,255,255,.7) 0)}
+  .ring div{width:78px;height:78px;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center;line-height:1.1}
+  .ring b{font-family:var(--serif);font-size:24px;font-weight:400}
+  .ring small{font-size:11px;color:var(--muted)}
+  .hero .txt{flex:1;min-width:0}
+  .hero h2{font-size:22px}
+  .meter{height:8px;background:rgba(255,255,255,.75);border-radius:99px;margin:10px 0 4px;overflow:hidden}
+  .meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
+
+  /* THIS WEEK */
+  .sec{margin:24px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+  .sec h3{font-size:20px}
+  .week{display:grid;gap:8px}
+
+  /* ROW */
+  details.item{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
+  details.item summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:56px}
+  details.item summary::-webkit-details-marker{display:none}
+  .dot{width:14px;height:14px;border-radius:50%;flex:none;background:var(--grey);transition:transform .25s}
+  .dot.go{background:var(--amber)} .dot.ok{background:var(--green)}
+  .dot.pop{transform:scale(1.6)}
+  .nm{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .am{text-align:right;font-size:14px;white-space:nowrap}
+  .am small{display:block;color:var(--muted);font-size:12px}
+  .body{padding:0 14px 14px 40px;display:grid;gap:10px;font-size:14px}
+  .body .kv{display:flex;justify-content:space-between;gap:8px}
+  .body .kv span:first-child{color:var(--muted)}
+
+  /* GROUP */
+  details.grp{margin-top:12px}
+  details.grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 4px;min-height:48px}
+  details.grp>summary::-webkit-details-marker{display:none}
+  details.grp>summary h3{font-size:20px;flex:1}
+  details.grp>summary .prog{font-size:13px;color:var(--muted)}
+  details.grp>summary::after{content:"▾";color:var(--muted);transition:transform .2s}
+  details.grp:not([open])>summary::after{transform:rotate(-90deg)}
+
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 0}
+  .legend span{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+  .legend .dot{width:10px;height:10px}
+
+  /* view toggle & table */
+  .view{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+  .view button{border:0;background:transparent;padding:10px 16px;font:inherit;font-size:14px;min-height:44px;cursor:pointer;color:var(--ink)}
+  .view button.on{background:var(--blush);font-weight:600}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;min-width:700px;font-size:14px}
+  th{text-align:left;font-weight:600;font-size:12px;color:var(--muted);background:var(--bg);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:12px;border-bottom:1px solid var(--line)}
+  tr:last-child td{border-bottom:0}
+  td.num,th.num{text-align:right;white-space:nowrap}
+  tr.g td{background:var(--lilac);font-family:var(--serif);font-size:16px;padding:8px 12px}
+  td .dot{display:inline-block;vertical-align:middle;margin-right:8px}
+  .hidden{display:none}
+
+  /* RECS carousel */
+  .carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin:0 -16px;padding-left:16px;padding-right:16px}
+  .rc{flex:0 0 220px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:8px}
+  .rc .av{width:44px;height:44px;border-radius:50%;background:var(--lilac);display:grid;place-items:center;font-size:20px}
+  .rc.mine .av{background:var(--butter)}
+  .rc b{display:block}
+
+  .steps{display:flex;gap:6px;margin-bottom:8px}.steps i{flex:1;height:4px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--accent)}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;transition:.3s;max-width:90vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media(max-width:480px){.hero{flex-direction:column;text-align:center}}
+</style>
+</head>
+<body>
+<div class="banner">Mockup v2 sementara (throwaway). Data hanya contoh. Versi lama: pre-wedding-checklist.html</div>
+<div class="tabs">
+  <button class="on" data-t="s1">1 · Pertanyaan awal</button>
+  <button data-t="s2">2 · Daftar kebutuhan</button>
+  <button data-t="s3">3 · Detail kebutuhan</button>
+</div>
+
+<!-- LAYAR 1 (tidak berubah dari v1) -->
+<section class="screen on" id="s1">
+  <div class="card">
+    <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+    <h2>Ceritakan rencana pernikahanmu</h2>
+    <p class="muted" style="margin:6px 0 0">Jawabanmu dipakai untuk menyusun daftar kebutuhan yang cocok. Semuanya bisa diubah nanti.</p>
+    <div class="q"><label>1. Acara apa saja yang akan diadakan? <span class="muted">(pilih beberapa)</span></label>
+      <div class="opts"><span class="opt sel">📸 Foto prewed</span><span class="opt sel">💍 Lamaran</span><span class="opt sel">🕌 Pengajian</span><span class="opt sel">💧 Siraman</span><span class="opt sel">🤝 Akad</span><span class="opt sel">🎉 Resepsi</span><span class="opt">+ Lainnya</span></div></div>
+    <div class="q"><label>2. Agama dan adat <span class="muted">(boleh lebih dari satu)</span></label>
+      <div class="opts"><span class="opt sel">Islam</span><span class="opt">Kristen</span><span class="opt">Katolik</span><span class="opt">Hindu</span><span class="opt">Buddha</span></div>
+      <div class="opts" style="margin-top:8px"><span class="opt sel">Jawa</span><span class="opt">Sunda</span><span class="opt">Betawi</span><span class="opt">Minang</span><span class="opt">+ Lainnya</span></div></div>
+    <div class="q"><label>3. Perkiraan jumlah tamu</label><input class="f" value="300"></div>
+    <div class="q"><label>4. Total budget <span class="muted">(boleh dilewati)</span></label><input class="f" value="Rp150.000.000"></div>
+    <div class="q"><label>5. Kota atau daerah</label><input class="f" value="Yogyakarta"></div>
+    <div class="q"><label>6. Tanggal pernikahan <span class="muted">(boleh "belum tahu")</span></label>
+      <div class="opts"><input class="f" style="max-width:220px" value="12 Des 2027"><span class="opt">Belum tahu</span></div></div>
+    <div class="row"><button class="btn ghost">Kembali</button><button class="btn">Susun daftar saya</button></div>
+  </div>
+</section>
+
+<!-- LAYAR 2 -->
+<section class="screen" id="s2">
+  <div class="card hero">
+    <div class="ring" id="ring"><div><span><b id="doneN">3</b><br><small>dari 24</small></span></div></div>
+    <div class="txt">
+      <h2>Pre-Wedding Checklist</h2>
+      <div class="muted">H-380 · Islam + Jawa · 300 tamu</div>
+      <div class="meter"><i style="width:88%"></i></div>
+      <div class="muted">Estimasi Rp132 jt dari budget Rp150 jt</div>
+      <div id="cheer" style="margin-top:8px;font-size:14px">3 kebutuhan beres, tinggal 21 lagi 🎉</div>
+    </div>
+  </div>
+
+  <div class="sec"><h3>Minggu ini</h3><span class="muted">3 terdekat</span></div>
+  <div class="week">
+    <details class="item"><summary><span class="dot go"></span><span class="nm">Fotografer & videografer</span><span class="am">Rp8 jt<small>H-90</small></span></summary>
+      <div class="body"><div class="kv"><span>Cari di</span><span>fotografer · 2 rekomendasi</span></div><div class="kv"><span>Pembayaran</span><span>Belum bayar</span></div></div></details>
+    <details class="item"><summary><span class="dot"></span><span class="nm">MUA & busana prewed</span><span class="am">Rp6 jt<small>H-90</small></span></summary>
+      <div class="body"><div class="kv"><span>Cari di</span><span>MUA, butik</span></div><div class="kv"><span>Pembayaran</span><span>Belum bayar</span></div></div></details>
+    <details class="item"><summary><span class="dot go"></span><span class="nm">Seserahan</span><span class="am">Rp10 jt<small>H-200</small></span></summary>
+      <div class="body"><div class="kv"><span>Cari di</span><span>toko hampers, hiasan</span></div><div class="kv"><span>Pembayaran</span><span>DP Rp5 jt</span></div></div></details>
+  </div>
+
+  <div class="sec"><h3>Semua kebutuhan</h3>
+    <div class="view" id="viewToggle"><button class="on" data-v="cardView">Kartu</button><button data-v="tableView">Tabel</button></div></div>
+  <div class="legend"><span><i class="dot"></i>Belum mulai</span><span><i class="dot go"></i>Berjalan</span><span><i class="dot ok"></i>Selesai & lunas</span></div>
+
+  <div id="cardView">
+    <details class="grp" open><summary><h3>📸 Foto prewed</h3><span class="prog">0/2</span></summary>
+      <details class="item"><summary><span class="dot go"></span><span class="nm">Fotografer & videografer</span><span class="am">Rp8 jt<small>H-90</small></span></summary>
+        <div class="body"><div class="kv"><span>Cari di</span><span>fotografer · 2 rekomendasi</span></div><div class="kv"><span>Pengerjaan</span><span>Hubungi vendor</span></div><div class="kv"><span>Pembayaran</span><span>Belum bayar</span></div>
+          <button class="btn sm done">Tandai selesai</button></div></details>
+      <details class="item"><summary><span class="dot"></span><span class="nm">MUA & busana prewed</span><span class="am">Rp6 jt<small>H-90</small></span></summary>
+        <div class="body"><div class="kv"><span>Cari di</span><span>MUA, butik</span></div><div class="kv"><span>Pengerjaan</span><span>Cari referensi</span></div><div class="kv"><span>Pembayaran</span><span>Belum bayar</span></div>
+          <button class="btn sm done">Tandai selesai</button></div></details>
+    </details>
+
+    <details class="grp"><summary><h3>💍 Lamaran</h3><span class="prog">1/2</span></summary>
+      <details class="item"><summary><span class="dot go"></span><span class="nm">Seserahan</span><span class="am">Rp10 jt<small>H-200</small></span></summary>
+        <div class="body"><div class="kv"><span>Cari di</span><span>toko hampers, hiasan</span></div><div class="kv"><span>Pengerjaan</span><span>On progress</span></div><div class="kv"><span>Terbayar</span><span>Rp5 jt (DP)</span></div>
+          <button class="btn sm done">Tandai selesai</button></div></details>
+      <details class="item"><summary><span class="dot ok"></span><span class="nm">Catering lamaran</span><span class="am">Rp7,5 jt<small>Lunas</small></span></summary>
+        <div class="body"><div class="kv"><span>Cari di</span><span>catering · 3 rekomendasi</span></div><div class="kv"><span>Pembayaran</span><span>Lunas</span></div></div></details>
+    </details>
+
+    <details class="grp"><summary><h3>💧 Siraman</h3><span class="chip">Karena adat Jawa</span><span class="prog">0/1</span></summary>
+      <details class="item"><summary><span class="dot"></span><span class="nm">Perlengkapan siraman</span><span class="am">Rp3 jt<small>H-30</small></span></summary>
+        <div class="body"><div class="kv"><span>Cari di</span><span>toko perlengkapan adat</span></div><div class="kv"><span>Pembayaran</span><span>Belum bayar</span></div>
+          <button class="btn sm done">Tandai selesai</button></div></details>
+    </details>
+  </div>
+
+  <div id="tableView" class="hidden" style="margin-top:12px"><div class="tbl-wrap"><table>
+    <thead><tr><th>Kebutuhan</th><th>Cari di</th><th>Status</th><th class="num">Estimasi</th><th class="num">Terbayar</th><th>Deadline</th></tr></thead>
+    <tbody>
+      <tr class="g"><td colspan="6">📸 Foto prewed</td></tr>
+      <tr><td><span class="dot go"></span><b>Fotografer & videografer</b></td><td>fotografer</td><td>Hubungi vendor · Belum bayar</td><td class="num">Rp8.000.000</td><td class="num">Rp0</td><td>H-90</td></tr>
+      <tr><td><span class="dot"></span><b>MUA & busana prewed</b></td><td>MUA, butik</td><td>Cari referensi · Belum bayar</td><td class="num">Rp6.000.000</td><td class="num">Rp0</td><td>H-90</td></tr>
+      <tr class="g"><td colspan="6">💍 Lamaran</td></tr>
+      <tr><td><span class="dot go"></span><b>Seserahan</b></td><td>toko hampers</td><td>On progress · DP</td><td class="num">Rp10.000.000</td><td class="num">Rp5.000.000</td><td>H-200</td></tr>
+      <tr><td><span class="dot ok"></span><b>Catering lamaran</b></td><td>catering</td><td>Selesai · Lunas</td><td class="num">Rp7.500.000</td><td class="num">Rp7.500.000</td><td>Selesai</td></tr>
+      <tr class="g"><td colspan="6">💧 Siraman</td></tr>
+      <tr><td><span class="dot"></span><b>Perlengkapan siraman</b></td><td>toko perlengkapan adat</td><td>Belum mulai · Belum bayar</td><td class="num">Rp3.000.000</td><td class="num">Rp0</td><td>H-30</td></tr>
+    </tbody></table></div></div>
+</section>
+
+<!-- LAYAR 3 -->
+<section class="screen" id="s3">
+  <div class="muted" style="margin-bottom:8px">← 📸 Foto prewed</div>
+  <h2 style="font-size:28px">Fotografer & videografer</h2>
+  <div class="row" style="margin:10px 0 16px;justify-content:flex-start"><span class="dot go" style="display:inline-block"></span><span>Hubungi vendor · Belum bayar · H-90</span></div>
+
+  <div class="card">
+    <div class="row"><span class="muted">Estimasi</span><b style="font-family:var(--serif);font-size:26px;font-weight:400">Rp8.000.000</b></div>
+    <div class="muted">Kisaran untuk Yogyakarta: Rp6 jt – Rp12 jt</div>
+    <div class="q" style="margin-bottom:0"><label>Status</label>
+      <div class="opts"><span class="opt">Belum mulai</span><span class="opt">Cari referensi</span><span class="opt sel">Hubungi vendor</span><span class="opt">On progress</span><span class="opt">Selesai</span></div></div>
+    <div class="q" style="margin-bottom:0"><label>Pembayaran</label>
+      <div class="opts"><span class="opt sel">Belum bayar</span><span class="opt">DP</span><span class="opt">Lunas</span></div></div>
+  </div>
+
+  <div class="sec"><h3>Cari di mana?</h3><button class="btn ghost sm">+ Tambah link</button></div>
+  <div class="carousel">
+    <div class="rc"><span class="av">📷</span><div><b>Studio Contoh A</b><span class="muted">Rekomendasi tim · Instagram</span></div><button class="btn sm">Buka Instagram</button></div>
+    <div class="rc"><span class="av">🎞️</span><div><b>Fotografer Contoh B</b><span class="muted">Rekomendasi tim · TikTok</span></div><button class="btn sm">Buka TikTok</button></div>
+    <div class="rc mine"><span class="av">⭐</span><div><b>Kak Contoh C</b><span class="muted">Disimpan kamu · Instagram</span></div><button class="btn sm">Buka Instagram</button></div>
+  </div>
+
+  <div class="card" style="margin-top:12px"><h3 style="font-size:20px">Catatan</h3>
+    <p class="muted" style="margin:8px 0 0;font-size:14px">Tanya paket prewed outdoor, apakah termasuk cetak foto. Bandingkan dengan 2 vendor lain sebelum DP.</p></div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  var done=3,total=24;
+  function render(){
+    document.getElementById('doneN').textContent=done;
+    document.getElementById('ring').style.setProperty('--p',Math.round(done/total*100));
+    document.getElementById('cheer').textContent=done+' kebutuhan beres, tinggal '+(total-done)+' lagi 🎉';
+  }
+  function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},2200)}
+  document.querySelectorAll('.btn.done').forEach(function(b){b.addEventListener('click',function(){
+    var it=b.closest('details.item'),dot=it.querySelector('summary .dot');
+    if(dot.classList.contains('ok'))return;
+    dot.classList.remove('go');dot.classList.add('ok','pop');setTimeout(function(){dot.classList.remove('pop')},300);
+    b.textContent='Selesai ✓';b.disabled=true;done++;render();toast('Hore! '+done+' kebutuhan beres 🎉');
+  })});
+  document.querySelectorAll('#viewToggle button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('#viewToggle button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+    ['cardView','tableView'].forEach(function(id){document.getElementById(id).classList.toggle('hidden',id!==b.dataset.v)});
+  })});
+  document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('.tabs button').forEach(function(x){x.classList.remove('on')});
+    document.querySelectorAll('.screen').forEach(function(x){x.classList.remove('on')});
+    b.classList.add('on');document.getElementById(b.dataset.t).classList.add('on');
+  })});
+  render();
+</script>
+</body>
+</html>
