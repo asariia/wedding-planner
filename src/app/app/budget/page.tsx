@@ -305,6 +305,92 @@ function ReallocationModal({
   );
 }
 
+// ─── Category Card ───
+function CategoryCard({
+  allocation,
+  items,
+  onReallocate,
+}: {
+  allocation: CategoryAllocation;
+  items: BudgetItem[];
+  onReallocate: (kategori: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const summary = getCategorySummary(items, allocation);
+  const allLunas = isCategoryFullyPaid(items, allocation.kategori);
+  const usagePercent = allocation.alokasiSaatIni > 0
+    ? Math.min(Math.round((summary.totalActual / allocation.alokasiSaatIni) * 100), 100)
+    : 0;
+
+  return (
+    <div className="rounded-xl border border-border bg-card overflow-hidden">
+      <button
+        onClick={() => setOpen(!open)}
+        className="w-full px-4 py-3 flex items-center justify-between text-left"
+      >
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-0.5">
+            <span className="text-sm font-medium text-ink truncate">{allocation.kategori}</span>
+            {allLunas && summary.itemCount > 0 && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-success flex-shrink-0">Lunas</span>
+            )}
+            <span className="text-[10px] text-ink-lighter flex-shrink-0">{summary.itemCount} item</span>
+          </div>
+          <div className="flex items-center gap-3 text-xs">
+            <span className="text-ink-lighter">Budget: <span className="font-mono text-ink">{formatRupiah(allocation.alokasiSaatIni)}</span></span>
+            <span className="text-ink-lighter">Realisasi: <span className="font-mono text-ink">{formatRupiah(summary.totalActual)}</span></span>
+          </div>
+        </div>
+        <span className={`text-lg leading-none text-ink-lighter transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+
+      {/* Progress mini bar */}
+      <div className="px-4 pb-2">
+        <div className="w-full h-1.5 bg-blush-light rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all ${summary.totalActual > allocation.alokasiSaatIni ? "bg-danger" : "bg-sage"}`}
+            style={{ width: `${usagePercent}%` }}
+          />
+        </div>
+      </div>
+
+      {open && (
+        <div className="border-t border-border px-4 py-3 space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              <span className="text-ink-lighter">Alokasi</span>
+              <p className="font-mono font-medium text-ink">{formatRupiah(allocation.alokasiSaatIni)}</p>
+            </div>
+            <div>
+              <span className="text-ink-lighter">Total Plan</span>
+              <p className="font-mono font-medium text-ink">{formatRupiah(summary.totalPlan)}</p>
+            </div>
+            <div>
+              <span className="text-ink-lighter">Total Actual</span>
+              <p className="font-mono font-medium text-ink">{formatRupiah(summary.totalActual)}</p>
+            </div>
+            <div>
+              <span className="text-ink-lighter">Sisa Kantong</span>
+              <p className={`font-mono font-semibold ${summary.sisaKantong < 0 ? "text-danger" : "text-success"}`}>
+                {formatRupiah(summary.sisaKantong)}
+              </p>
+            </div>
+          </div>
+
+          {allLunas && summary.sisaKantong > 0 && (
+            <button
+              onClick={() => onReallocate(allocation.kategori)}
+              className="text-xs px-3 py-1.5 rounded-lg border border-border text-ink-light hover:bg-blush-light transition-colors"
+            >
+              Pindahkan sisa ke kantong lain
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Category Overview ───
 function CategoryOverview({
   allocations,
@@ -317,112 +403,47 @@ function CategoryOverview({
   reallocations: Reallocation[];
   onReallocate: (kategori: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
-  const categoriesWithData = allocations.map((a) => ({
-    ...a,
-    ...getCategorySummary(items, a),
-    allLunas: isCategoryFullyPaid(items, a.kategori),
-  }));
-
-  const displayed = expanded ? categoriesWithData : categoriesWithData.filter((c) => c.itemCount > 0 || c.alokasiSaatIni > 0);
+  const categoriesWithItems = allocations.filter((a) => {
+    const s = getCategorySummary(items, a);
+    return s.itemCount > 0 || a.alokasiSaatIni > 0;
+  });
+  const displayed = showAll ? allocations : categoriesWithItems;
 
   return (
-    <div className="rounded-xl border border-border bg-card mb-6">
+    <div className="mb-6">
       <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full px-4 lg:px-5 py-3 flex items-center justify-between text-left"
+        onClick={() => setVisible(!visible)}
+        className="flex items-center justify-between w-full mb-3"
       >
         <h2 className="font-serif text-base text-ink">Kantong per Kategori</h2>
-        <span className="text-xs text-ink-lighter">{expanded ? "Tutup" : `${displayed.length} kategori`}</span>
+        <span className={`text-sm text-ink-lighter transition-transform ${visible ? "rotate-180" : ""}`}>▾</span>
       </button>
 
-      <div className="border-t border-border">
-        {/* Desktop table */}
-        <div className="hidden lg:block overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-background text-xs text-ink-light">
-                <th className="text-left px-4 py-2 font-medium">Kategori</th>
-                <th className="text-right px-4 py-2 font-medium">Alokasi</th>
-                <th className="text-right px-4 py-2 font-medium">Total Plan</th>
-                <th className="text-right px-4 py-2 font-medium">Total Actual</th>
-                <th className="text-right px-4 py-2 font-medium">Sisa Kantong</th>
-                <th className="text-center px-4 py-2 font-medium">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {displayed.map((c) => (
-                <tr key={c.kategori} className="border-b border-border last:border-0">
-                  <td className="px-4 py-2.5">
-                    <span className="text-ink font-medium">{c.kategori}</span>
-                    {c.allLunas && c.itemCount > 0 && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-success">Lunas</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-ink-light">{formatRupiah(c.alokasiSaatIni)}</td>
-                  <td className="px-4 py-2.5 text-right font-mono text-ink">{formatRupiah(c.totalPlan)}</td>
-                  <td className="px-4 py-2.5 text-right font-mono text-ink">{formatRupiah(c.totalActual)}</td>
-                  <td className={`px-4 py-2.5 text-right font-mono font-medium ${c.sisaKantong < 0 ? "text-danger" : "text-success"}`}>
-                    {formatRupiah(c.sisaKantong)}
-                  </td>
-                  <td className="px-4 py-2.5 text-center">
-                    {c.allLunas && c.sisaKantong > 0 && (
-                      <button
-                        onClick={() => onReallocate(c.kategori)}
-                        className="text-xs text-ink-light hover:text-ink underline"
-                      >
-                        Pindahkan
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {visible && (
+        <>
+          <div className="flex justify-end mb-2">
+            <button onClick={() => setShowAll(!showAll)} className="text-xs text-ink-lighter hover:text-ink underline">
+              {showAll ? `Aktif saja (${categoriesWithItems.length})` : `Semua (${allocations.length})`}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {displayed.map((a) => (
+              <CategoryCard key={a.kategori} allocation={a} items={items} onReallocate={onReallocate} />
+            ))}
+          </div>
+        </>
+      )}
 
-        {/* Mobile cards */}
-        <div className="lg:hidden divide-y divide-border">
-          {displayed.map((c) => (
-            <div key={c.kategori} className="px-4 py-3">
-              <div className="flex items-center justify-between mb-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-ink">{c.kategori}</span>
-                  {c.allLunas && c.itemCount > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-success">Lunas</span>
-                  )}
-                </div>
-                {c.allLunas && c.sisaKantong > 0 && (
-                  <button
-                    onClick={() => onReallocate(c.kategori)}
-                    className="text-[10px] px-2 py-1 rounded border border-border text-ink-light"
-                  >
-                    Pindahkan
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs">
-                <span className="text-ink-lighter">Alokasi: <span className="font-mono text-ink-light">{formatRupiah(c.alokasiSaatIni)}</span></span>
-                <span className="text-ink-lighter">Actual: <span className="font-mono text-ink">{formatRupiah(c.totalActual)}</span></span>
-                <span className="text-ink-lighter">Plan: <span className="font-mono text-ink-light">{formatRupiah(c.totalPlan)}</span></span>
-                <span className={`font-mono font-medium ${c.sisaKantong < 0 ? "text-danger" : "text-success"}`}>
-                  Sisa: {formatRupiah(c.sisaKantong)}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Riwayat realokasi */}
       {reallocations.length > 0 && (
-        <div className="border-t border-border px-4 lg:px-5 py-3">
+        <div className="mt-3 rounded-xl border border-border bg-card px-4 py-3">
           <p className="text-xs font-medium text-ink-light mb-2">Riwayat Realokasi</p>
           <div className="space-y-1.5">
             {reallocations.map((r) => (
-              <div key={r.id} className="text-xs text-ink-lighter flex items-center gap-1">
-                <span className="text-ink">{formatRupiah(r.nominal)}</span>
+              <div key={r.id} className="text-xs text-ink-lighter flex flex-wrap items-center gap-1">
+                <span className="text-ink font-medium">{formatRupiah(r.nominal)}</span>
                 <span>dari</span>
                 <span className="font-medium text-ink-light">{r.dariKategori}</span>
                 <span>→</span>
@@ -761,7 +782,6 @@ export default function BudgetPage() {
   const [budgetSetup, setBudgetSetup] = useState<BudgetSetup>(mockBudgetSetup);
   const [items, setItems] = useState<BudgetItem[]>(mockBudgetItems);
   const [customCategories, setCustomCategories] = useState<string[]>([]);
-  const [filterKategori, setFilterKategori] = useState("Semua");
   const [filterStatus, setFilterStatus] = useState("Semua");
   const [showForm, setShowForm] = useState(false);
   const [editItem, setEditItem] = useState<BudgetItem | null>(null);
@@ -773,7 +793,6 @@ export default function BudgetPage() {
   const allCategories = [...DEFAULT_CATEGORIES, ...customCategories];
 
   const filtered = items.filter((item) => {
-    if (filterKategori !== "Semua" && item.kategori !== filterKategori) return false;
     if (filterStatus !== "Semua" && item.statusBayar !== filterStatus) return false;
     return true;
   });
@@ -913,13 +932,8 @@ export default function BudgetPage() {
         onReallocate={(kat) => { setReallocateFrom(kat); setShowReallocation(true); }}
       />
 
-      {/* Filters */}
+      {/* Filter status */}
       <div className="flex flex-wrap gap-3 mb-4">
-        <select value={filterKategori} onChange={(e) => setFilterKategori(e.target.value)}
-          className="border border-border rounded-lg px-3 py-2 text-sm bg-card text-ink">
-          <option>Semua</option>
-          {usedCategories.map((cat) => <option key={cat}>{cat}</option>)}
-        </select>
         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}
           className="border border-border rounded-lg px-3 py-2 text-sm bg-card text-ink">
           <option>Semua</option><option>Belum Dibayar</option><option>DP</option><option>Lunas</option>
@@ -927,151 +941,158 @@ export default function BudgetPage() {
         <span className="text-sm text-ink-lighter self-center ml-auto">{filtered.length} item</span>
       </div>
 
-      {/* Desktop Table */}
-      <div className="hidden lg:block rounded-xl border border-border bg-card overflow-hidden mb-6">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-background">
-                <th className="text-left px-4 py-3 font-medium text-ink-light">Kategori</th>
-                <th className="text-left px-4 py-3 font-medium text-ink-light">Item</th>
-                <th className="text-left px-4 py-3 font-medium text-ink-light">Vendor</th>
-                <th className="text-right px-4 py-3 font-medium text-ink-light">Budget Plan</th>
-                <th className="text-right px-4 py-3 font-medium text-ink-light">Actual</th>
-                <th className="text-right px-4 py-3 font-medium text-ink-light">Selisih</th>
-                <th className="text-center px-4 py-3 font-medium text-ink-light">DP</th>
-                <th className="text-center px-4 py-3 font-medium text-ink-light">Pelunasan</th>
-                <th className="text-center px-4 py-3 font-medium text-ink-light">Status</th>
-                <th className="text-center px-4 py-3 font-medium text-ink-light">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((item) => {
-                const urgency = getPaymentUrgency(item);
-                const badge = getPaymentBadge(item);
-                return (
-                  <tr key={item.id} className={`border-b border-border last:border-0 hover:bg-blush-light/30 transition-colors ${URGENCY_BORDER[urgency]}`}>
-                    <td className="px-4 py-3 text-ink-light text-xs">{item.kategori}</td>
-                    <td className="px-4 py-3 font-medium text-ink">
-                      <div className="flex items-center gap-2">
-                        {item.item}
-                        {badge && <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${urgency === "overdue" ? "bg-red-100 text-danger" : "bg-amber-100 text-warning"}`}>{badge}</span>}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-ink-light">{item.vendor}</td>
-                    <td className="px-4 py-3 text-right font-mono text-ink">{formatRupiah(item.budgetPlan)}</td>
-                    <td className="px-4 py-3 text-right font-mono text-ink">{formatRupiah(item.actualCost)}</td>
-                    <td className={`px-4 py-3 text-right font-mono ${item.selisih < 0 ? "text-danger" : "text-success"}`}>{formatRupiah(item.selisih)}</td>
-                    <td className="px-4 py-2.5 text-center">
-                      <div className="text-xs">
-                        <p className="font-mono">{formatRupiah(item.dp.nominal)}</p>
-                        <p className="text-ink-lighter">{formatDate(item.dp.jatuhTempo)}</p>
-                        <button onClick={() => handleTogglePayment(item.id, "dp")}
-                          className={`inline-block mt-0.5 text-[10px] px-2 py-0.5 rounded-full cursor-pointer transition-colors ${item.dp.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}
-                          title={item.dp.sudahBayar ? "Klik untuk tandai belum bayar" : "Klik untuk tandai sudah bayar"}>
-                          {item.dp.sudahBayar ? "✓ Dibayar" : "○ Belum"}
-                        </button>
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 text-center">
-                      <div className="text-xs">
-                        <p className="font-mono">{formatRupiah(item.pelunasan.nominal)}</p>
-                        <p className="text-ink-lighter">{formatDate(item.pelunasan.jatuhTempo)}</p>
-                        <button onClick={() => handleTogglePayment(item.id, "pelunasan")}
-                          className={`inline-block mt-0.5 text-[10px] px-2 py-0.5 rounded-full cursor-pointer transition-colors ${item.pelunasan.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}
-                          title={item.pelunasan.sudahBayar ? "Klik untuk tandai belum bayar" : "Klik untuk tandai sudah bayar"}>
-                          {item.pelunasan.sudahBayar ? "✓ Dibayar" : "○ Belum"}
-                        </button>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium border ${STATUS_COLORS[item.statusBayar]}`}>{item.statusBayar}</span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <button onClick={() => { setEditItem(item); setShowForm(true); }} className="p-1.5 rounded hover:bg-blush-light text-ink-lighter hover:text-ink transition-colors" title="Edit">✏️</button>
-                        <button onClick={() => handleDelete(item.id)} className="p-1.5 rounded hover:bg-red-50 text-ink-lighter hover:text-danger transition-colors" title="Hapus">🗑️</button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {/* Items grouped by category */}
+      <div className="space-y-6 mb-6">
+        {usedCategories.map((cat) => {
+            const catItems = filtered.filter((i) => i.kategori === cat);
+            if (catItems.length === 0) return null;
+            return (
+              <div key={cat}>
+                <div className="flex items-center gap-2 mb-2">
+                  <h3 className="text-sm font-semibold text-ink">{cat}</h3>
+                  <span className="text-xs text-ink-lighter">({catItems.length} item)</span>
+                </div>
 
-      {/* Mobile Cards */}
-      <div className="lg:hidden space-y-3">
-        {filtered.map((item) => {
-          const urgency = getPaymentUrgency(item);
-          const badge = getPaymentBadge(item);
-          return (
-            <div key={item.id} className={`rounded-xl border border-border bg-card overflow-hidden ${URGENCY_BORDER[urgency]}`}>
-              <button onClick={() => setExpandedId(expandedId === item.id ? null : item.id)}
-                className="w-full px-4 py-3 flex items-center justify-between text-left">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-ink-lighter">{item.kategori}</p>
-                  <div className="flex items-center gap-2">
-                    <p className="font-medium text-ink truncate">{item.item}</p>
-                    {badge && <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0 ${urgency === "overdue" ? "bg-red-100 text-danger" : "bg-amber-100 text-warning"}`}>{badge}</span>}
-                  </div>
-                  <p className="text-xs text-ink-light">{item.vendor}</p>
+                {/* Desktop table per category */}
+                <div className="hidden lg:block rounded-xl border border-border bg-card overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border bg-background">
+                        <th className="text-left px-4 py-2.5 font-medium text-ink-light text-xs">Item</th>
+                        <th className="text-left px-4 py-2.5 font-medium text-ink-light text-xs">Vendor</th>
+                        <th className="text-right px-4 py-2.5 font-medium text-ink-light text-xs">Budget Plan</th>
+                        <th className="text-right px-4 py-2.5 font-medium text-ink-light text-xs">Actual</th>
+                        <th className="text-center px-4 py-2.5 font-medium text-ink-light text-xs">DP</th>
+                        <th className="text-center px-4 py-2.5 font-medium text-ink-light text-xs">Pelunasan</th>
+                        <th className="text-center px-4 py-2.5 font-medium text-ink-light text-xs">Status</th>
+                        <th className="text-center px-4 py-2.5 font-medium text-ink-light text-xs">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {catItems.map((item) => {
+                        const urgency = getPaymentUrgency(item);
+                        const badge = getPaymentBadge(item);
+                        return (
+                          <tr key={item.id} className={`border-b border-border last:border-0 hover:bg-blush-light/30 transition-colors ${URGENCY_BORDER[urgency]}`}>
+                            <td className="px-4 py-2.5 font-medium text-ink">
+                              <div className="flex items-center gap-2">
+                                {item.item}
+                                {badge && <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${urgency === "overdue" ? "bg-red-100 text-danger" : "bg-amber-100 text-warning"}`}>{badge}</span>}
+                              </div>
+                            </td>
+                            <td className="px-4 py-2.5 text-ink-light text-sm">{item.vendor}</td>
+                            <td className="px-4 py-2.5 text-right font-mono text-ink">{formatRupiah(item.budgetPlan)}</td>
+                            <td className="px-4 py-2.5 text-right font-mono text-ink">{formatRupiah(item.actualCost)}</td>
+                            <td className="px-4 py-2 text-center">
+                              <div className="text-xs">
+                                <p className="font-mono">{formatRupiah(item.dp.nominal)}</p>
+                                <p className="text-ink-lighter">{formatDate(item.dp.jatuhTempo)}</p>
+                                <button onClick={() => handleTogglePayment(item.id, "dp")}
+                                  className={`inline-block mt-0.5 text-[10px] px-2 py-0.5 rounded-full cursor-pointer transition-colors ${item.dp.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
+                                  {item.dp.sudahBayar ? "✓ Dibayar" : "○ Belum"}
+                                </button>
+                              </div>
+                            </td>
+                            <td className="px-4 py-2 text-center">
+                              <div className="text-xs">
+                                <p className="font-mono">{formatRupiah(item.pelunasan.nominal)}</p>
+                                <p className="text-ink-lighter">{formatDate(item.pelunasan.jatuhTempo)}</p>
+                                <button onClick={() => handleTogglePayment(item.id, "pelunasan")}
+                                  className={`inline-block mt-0.5 text-[10px] px-2 py-0.5 rounded-full cursor-pointer transition-colors ${item.pelunasan.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
+                                  {item.pelunasan.sudahBayar ? "✓ Dibayar" : "○ Belum"}
+                                </button>
+                              </div>
+                            </td>
+                            <td className="px-4 py-2.5 text-center">
+                              <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium border ${STATUS_COLORS[item.statusBayar]}`}>{item.statusBayar}</span>
+                            </td>
+                            <td className="px-4 py-2.5 text-center">
+                              <div className="flex items-center justify-center gap-1">
+                                <button onClick={() => { setEditItem(item); setShowForm(true); }} className="p-1.5 rounded hover:bg-blush-light text-ink-lighter hover:text-ink transition-colors" title="Edit">✏️</button>
+                                <button onClick={() => handleDelete(item.id)} className="p-1.5 rounded hover:bg-red-50 text-ink-lighter hover:text-danger transition-colors" title="Hapus">🗑️</button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-                <div className="text-right ml-3 flex-shrink-0">
-                  <p className="font-mono text-sm font-semibold text-ink">{formatRupiah(item.budgetPlan)}</p>
-                  <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border mt-0.5 ${STATUS_COLORS[item.statusBayar]}`}>{item.statusBayar}</span>
-                </div>
-              </button>
 
-              {expandedId === item.id && (
-                <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div><span className="text-ink-lighter">Actual Cost</span><p className="font-mono font-medium text-ink">{formatRupiah(item.actualCost)}</p></div>
-                    <div><span className="text-ink-lighter">Selisih</span><p className={`font-mono font-medium ${item.selisih < 0 ? "text-danger" : "text-success"}`}>{formatRupiah(item.selisih)}</p></div>
-                  </div>
-                  <div className="rounded-lg bg-background p-3 space-y-2">
-                    <p className="text-xs font-semibold text-ink">Tahapan Pembayaran</p>
-                    <div className="flex items-center justify-between text-xs">
-                      <div>
-                        <span className="text-ink-lighter">DP</span>
-                        <p className="font-mono font-medium text-ink">{formatRupiah(item.dp.nominal)}</p>
-                        <p className="text-ink-lighter">{formatDate(item.dp.jatuhTempo)}</p>
+                {/* Mobile cards per category */}
+                <div className="lg:hidden space-y-2">
+                  {catItems.map((item) => {
+                    const urgency = getPaymentUrgency(item);
+                    const badge = getPaymentBadge(item);
+                    return (
+                      <div key={item.id} className={`rounded-xl border border-border bg-card overflow-hidden ${URGENCY_BORDER[urgency]}`}>
+                        <button onClick={() => setExpandedId(expandedId === item.id ? null : item.id)}
+                          className="w-full px-4 py-3 flex items-center justify-between text-left">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium text-ink truncate">{item.item}</p>
+                              {badge && <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0 ${urgency === "overdue" ? "bg-red-100 text-danger" : "bg-amber-100 text-warning"}`}>{badge}</span>}
+                            </div>
+                            <p className="text-xs text-ink-light">{item.vendor}</p>
+                          </div>
+                          <div className="text-right ml-3 flex-shrink-0">
+                            <p className="font-mono text-sm font-semibold text-ink">{formatRupiah(item.budgetPlan)}</p>
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border mt-0.5 ${STATUS_COLORS[item.statusBayar]}`}>{item.statusBayar}</span>
+                          </div>
+                        </button>
+
+                        {expandedId === item.id && (
+                          <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div><span className="text-ink-lighter">Actual Cost</span><p className="font-mono font-medium text-ink">{formatRupiah(item.actualCost)}</p></div>
+                              <div><span className="text-ink-lighter">Selisih</span><p className={`font-mono font-medium ${item.selisih < 0 ? "text-danger" : "text-success"}`}>{formatRupiah(item.selisih)}</p></div>
+                            </div>
+                            <div className="rounded-lg bg-background p-3 space-y-2">
+                              <p className="text-xs font-semibold text-ink">Tahapan Pembayaran</p>
+                              <div className="flex items-center justify-between text-xs">
+                                <div>
+                                  <span className="text-ink-lighter">DP</span>
+                                  <p className="font-mono font-medium text-ink">{formatRupiah(item.dp.nominal)}</p>
+                                  <p className="text-ink-lighter">{formatDate(item.dp.jatuhTempo)}</p>
+                                </div>
+                                <button onClick={() => handleTogglePayment(item.id, "dp")}
+                                  className={`text-[10px] px-3 py-1 rounded-full font-medium transition-colors ${item.dp.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
+                                  {item.dp.sudahBayar ? "✓ Dibayar" : "○ Tandai Bayar"}
+                                </button>
+                              </div>
+                              <div className="border-t border-border pt-2 flex items-center justify-between text-xs">
+                                <div>
+                                  <span className="text-ink-lighter">Pelunasan</span>
+                                  <p className="font-mono font-medium text-ink">{formatRupiah(item.pelunasan.nominal)}</p>
+                                  <p className="text-ink-lighter">{formatDate(item.pelunasan.jatuhTempo)}</p>
+                                </div>
+                                <button onClick={() => handleTogglePayment(item.id, "pelunasan")}
+                                  className={`text-[10px] px-3 py-1 rounded-full font-medium transition-colors ${item.pelunasan.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
+                                  {item.pelunasan.sudahBayar ? "✓ Dibayar" : "○ Tandai Bayar"}
+                                </button>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div><span className="text-ink-lighter">Total Terbayar</span><p className="font-mono font-medium text-success">{formatRupiah(item.totalTerbayar)}</p></div>
+                              <div><span className="text-ink-lighter">Sisa Bayar</span><p className={`font-mono font-medium ${item.sisaPembayaran > 0 ? "text-warning" : "text-ink-lighter"}`}>{formatRupiah(item.sisaPembayaran)}</p></div>
+                              <div><span className="text-ink-lighter">Metode</span><p className="font-medium text-ink">{item.metodeBayar}</p></div>
+                            </div>
+                            {item.catatan && <p className="text-xs text-ink-light bg-butter-light rounded-lg p-2">📝 {item.catatan}</p>}
+                            <div className="flex gap-2 pt-1">
+                              <button onClick={() => { setEditItem(item); setShowForm(true); }}
+                                className="flex-1 py-2 text-xs font-medium border border-border rounded-lg hover:bg-blush-light transition-colors text-ink">✏️ Edit</button>
+                              <button onClick={() => handleDelete(item.id)}
+                                className="flex-1 py-2 text-xs font-medium border border-red-200 rounded-lg hover:bg-red-50 transition-colors text-danger">🗑️ Hapus</button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <button onClick={() => handleTogglePayment(item.id, "dp")}
-                        className={`text-[10px] px-3 py-1 rounded-full font-medium transition-colors ${item.dp.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
-                        {item.dp.sudahBayar ? "✓ Dibayar" : "○ Tandai Bayar"}
-                      </button>
-                    </div>
-                    <div className="border-t border-border pt-2 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="text-ink-lighter">Pelunasan</span>
-                        <p className="font-mono font-medium text-ink">{formatRupiah(item.pelunasan.nominal)}</p>
-                        <p className="text-ink-lighter">{formatDate(item.pelunasan.jatuhTempo)}</p>
-                      </div>
-                      <button onClick={() => handleTogglePayment(item.id, "pelunasan")}
-                        className={`text-[10px] px-3 py-1 rounded-full font-medium transition-colors ${item.pelunasan.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
-                        {item.pelunasan.sudahBayar ? "✓ Dibayar" : "○ Tandai Bayar"}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div><span className="text-ink-lighter">Total Terbayar</span><p className="font-mono font-medium text-success">{formatRupiah(item.totalTerbayar)}</p></div>
-                    <div><span className="text-ink-lighter">Sisa Bayar</span><p className={`font-mono font-medium ${item.sisaPembayaran > 0 ? "text-warning" : "text-ink-lighter"}`}>{formatRupiah(item.sisaPembayaran)}</p></div>
-                    <div><span className="text-ink-lighter">Metode</span><p className="font-medium text-ink">{item.metodeBayar}</p></div>
-                  </div>
-                  {item.catatan && <p className="text-xs text-ink-light bg-butter-light rounded-lg p-2">📝 {item.catatan}</p>}
-                  <div className="flex gap-2 pt-1">
-                    <button onClick={() => { setEditItem(item); setShowForm(true); }}
-                      className="flex-1 py-2 text-xs font-medium border border-border rounded-lg hover:bg-blush-light transition-colors text-ink">✏️ Edit</button>
-                    <button onClick={() => handleDelete(item.id)}
-                      className="flex-1 py-2 text-xs font-medium border border-red-200 rounded-lg hover:bg-red-50 transition-colors text-danger">🗑️ Hapus</button>
-                  </div>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          );
-        })}
+              </div>
+            );
+          })}
       </div>
 
       {filtered.length === 0 && (
