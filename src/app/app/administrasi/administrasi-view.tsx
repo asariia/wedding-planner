@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   CONDITIONS,
   DEFAULT_PROFILE,
@@ -26,6 +26,7 @@ import {
   type Status,
   type StatusMap,
 } from "@/lib/administrasi/data";
+import { clearState, loadState, saveState } from "@/lib/administrasi/storage";
 
 const ME = MOCK_CONTEXT.me;
 const PARTNER: Party = ME === "cpw" ? "cpp" : "cpw";
@@ -48,15 +49,59 @@ const STATUS_STYLE: Record<Status, string> = {
 type StatusFilter = "all" | "belum" | "proses" | "selesai";
 type PartyFilter = "all" | "me" | "partner";
 
+const subscribeNoop = () => () => {};
+
+/**
+ * Data tersimpan hanya ada di browser, jadi isi halaman baru dirender setelah
+ * hidrasi. Dengan begitu HTML dari server dan klien tidak pernah berbeda.
+ */
 export default function AdministrasiView() {
-  const [statuses, setStatuses] = useState<StatusMap>(initialStatuses);
-  const [profile, setProfile] = useState(DEFAULT_PROFILE);
-  const [milestones, setMilestones] = useState<Milestone[]>(INITIAL_MILESTONES);
+  const hydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  if (!hydrated) {
+    return (
+      <main className="adm min-h-screen px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+        <div className="mx-auto max-w-6xl">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Administrasi
+          </h1>
+          <p className="mt-2 text-[var(--adm-ink-soft)]">Memuat data…</p>
+        </div>
+      </main>
+    );
+  }
+  return <AdministrasiContent />;
+}
+
+function AdministrasiContent() {
+  const [saved] = useState(loadState);
+  const [statuses, setStatuses] = useState<StatusMap>(
+    () => saved?.statuses ?? initialStatuses(),
+  );
+  const [profile, setProfile] = useState(() => saved?.profile ?? DEFAULT_PROFILE);
+  const [milestones, setMilestones] = useState<Milestone[]>(
+    () => saved?.milestones ?? INITIAL_MILESTONES,
+  );
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [partyFilter, setPartyFilter] = useState<PartyFilter>("all");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveState({ statuses, profile, milestones });
+  }, [statuses, profile, milestones]);
+
+  function resetAll() {
+    if (!window.confirm("Reset semua status dan profil administrasi?")) return;
+    clearState();
+    setStatuses(initialStatuses());
+    setProfile(DEFAULT_PROFILE);
+    setMilestones(INITIAL_MILESTONES);
+  }
 
   const total = useMemo(() => computeProgress(statuses, profile), [statuses, profile]);
   const byParty = useMemo(
@@ -455,6 +500,16 @@ export default function AdministrasiView() {
           >
             Buka SIMKAH ↗
           </a>
+          <p>
+            Data tersimpan otomatis di browser ini.{" "}
+            <button
+              type="button"
+              onClick={resetAll}
+              className="min-h-11 underline underline-offset-2"
+            >
+              Reset semua
+            </button>
+          </p>
         </footer>
       </div>
     </main>
