@@ -68,10 +68,10 @@ Tiap grup punya header: nama grup · mini progress · tombol **"Tandai semua sel
 | # | Grup                         | Item (dari sheet)                                                                                                                                                                                       |
 | - | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1 | **Tingkat RT/RW**            | Surat pengantar dari RT/RW                                                                                                                                                                              |
-| 2 | **Fotokopi dokumen**         | KTP (CPP & CPW) · KK (CPP & CPW) · Akta Kelahiran (CPP & CPW) · Ijazah terakhir (CPP & CPW) · KTP orang tua · Buku Nikah orang tua · KTP 2 orang saksi nikah                                             |
+| 2 | **Fotokopi dokumen**         | KTP · KK · Akta Kelahiran · Ijazah terakhir · KTP orang tua · Buku Nikah orang tua · KTP 2 orang saksi nikah                                             |
 | 3 | **Surat Kelurahan / Desa**   | Pengantar nikah (**N1**) · Permohonan kehendak nikah (**N2**) · Permohonan pencatatan isbat (**N3**) · Persetujuan kedua calon pengantin (**N4**) · Izin orang tua (**N5**)\* · Akta Cerai\* · Akta Kematian (**N6**)\* · Rekomendasi Nikah (**N10**)\* |
 | 4 | **Perlengkapan**             | Foto latar biru (2×3 = 4 lembar, 4×6 = 1 lembar) · Meterai 10.000                                                                                                                                       |
-| 5 | **Kesehatan**                | Surat Keterangan Sehat · Keterangan sudah vaksin TT (khusus CPW) · Sertifikat **ELSIMIL** (SIGA mobile)                                                                                                 |
+| 5 | **Kesehatan**                | Surat Keterangan Sehat · Keterangan sudah vaksin TT (hanya muncul di tab Wanita) · Sertifikat **ELSIMIL** (SIGA mobile)                                                                                                 |
 | 6 | **Pendaftaran & Lainnya**    | Daftar Online (simkah4.kemenag.go.id) · Surat Izin Atasan\* (calon TNI/POLRI) · dokumen tambahan                                                                                                        |
 | ★ | **Daftar ke KUA & Bimbingan** | Daftar ke KUA · Bimbingan pranikah _(lihat §4)_                                                                                                                                                         |
 
@@ -197,7 +197,7 @@ type AdminDocument = {
   id: string;
   weddingId: string;
   group: "rt-rw" | "fotokopi" | "kelurahan" | "perlengkapan" | "kesehatan" | "pendaftaran";
-  title: string;                       // "Fotokopi KTP (CPP & CPW)"
+  title: string;                       // "Fotokopi KTP" (tanpa keterangan CPP/CPW di nama)
   formCode?: "N1" | "N2" | "N3" | "N4" | "N5" | "N6" | "N10";
   handledAt: "RT/RW" | "Kelurahan" | "Kecamatan" | "KUA" | "Online" | "Mandiri";
   appliesTo: "both" | Party;           // dokumen muncul di tab mana
@@ -306,6 +306,7 @@ siapDaftarKua   = progress tab Semua: semua dokumen berlaku berstatus "selesai"
 | Topik                         | Keputusan                                                                                          |
 | ----------------------------- | -------------------------------------------------------------------------------------------------- |
 | Tampilan per pihak            | **Tiga tab: Semua · Calon Pengantin Pria · Calon Pengantin Wanita.** Di tiap tab dokumen hanya punya satu status; tab Semua = gabungan keduanya. Tidak ada kolom CPP/CPW per dokumen. |
+| Nama dokumen                  | **Tanpa keterangan CPP/CPW** (mis. "Fotokopi KTP", bukan "Fotokopi KTP (CPP & CPW)"). Pembagian per pihak hanya lewat tab. |
 | Mengubah dari tab Semua       | Mengubah kedua pihak sekaligus.                                                                    |
 | "Siap daftar KUA"             | Selalu dihitung dari tampilan Semua.                                                               |
 | "Berproses" di progress       | Dihitung 0. Hanya "Selesai" yang menambah progress.                                                |

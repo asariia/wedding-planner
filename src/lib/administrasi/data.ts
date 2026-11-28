@@ -147,10 +147,10 @@ export const DEFAULT_PROFILE: AdminProfile = {
 export const DOCUMENTS: AdminDocument[] = [
   { id: "rt-rw", group: "rt-rw", title: "Surat pengantar dari RT/RW", handledAt: "RT/RW", appliesTo: "both" },
 
-  { id: "ktp", group: "fotokopi", title: "Fotokopi KTP (CPP & CPW)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "kk", group: "fotokopi", title: "Fotokopi KK (CPP & CPW)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "akta-lahir", group: "fotokopi", title: "Fotokopi Akta Kelahiran (CPP & CPW)", handledAt: "Mandiri", appliesTo: "both" },
-  { id: "ijazah", group: "fotokopi", title: "Fotokopi Ijazah terakhir (CPP & CPW)", handledAt: "Mandiri", appliesTo: "both" },
+  { id: "ktp", group: "fotokopi", title: "Fotokopi KTP", handledAt: "Mandiri", appliesTo: "both" },
+  { id: "kk", group: "fotokopi", title: "Fotokopi KK", handledAt: "Mandiri", appliesTo: "both" },
+  { id: "akta-lahir", group: "fotokopi", title: "Fotokopi Akta Kelahiran", handledAt: "Mandiri", appliesTo: "both" },
+  { id: "ijazah", group: "fotokopi", title: "Fotokopi Ijazah terakhir", handledAt: "Mandiri", appliesTo: "both" },
   { id: "ktp-ortu", group: "fotokopi", title: "Fotokopi KTP (Orang tua)", handledAt: "Mandiri", appliesTo: "both" },
   { id: "buku-nikah-ortu", group: "fotokopi", title: "Fotokopi Buku Nikah (Orang tua)", handledAt: "Mandiri", appliesTo: "both" },
   { id: "ktp-saksi", group: "fotokopi", title: "Fotokopi KTP 2 orang saksi nikah", handledAt: "Mandiri", appliesTo: "both" },
