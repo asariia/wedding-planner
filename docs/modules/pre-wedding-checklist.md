@@ -1,7 +1,8 @@
 # 📝 Pre-Wedding Checklist — Spec Modul v0.1
 
 > **Status:** draft untuk dicek. Berdiri sendiri, tidak mengubah `docs/SPEC.md`.
-> **Penanda:** hal yang kamu putuskan langsung tanpa tanda. Hal yang saya usulkan ditandai **(usulan)**. Hal yang belum diputuskan ada di bagian 11.
+> **Penanda:** hal yang kamu putuskan langsung tanpa tanda. Hal yang saya usulkan ditandai **(usulan)**. Hal yang belum diputuskan ada di bagian 14.
+> **Mockup acuan:** `docs/mockups/pre-wedding-checklist-v3.html` (sementara, datanya contoh).
 
 ---
 
@@ -55,7 +56,7 @@ Pasangan menjawab pertanyaan berikut. Semuanya dianggap perlu.
 Dari jawaban itu aplikasi menyusun daftar kebutuhan (bagian 5), lalu pasangan bisa mengubahnya sendiri (bagian 9).
 
 ### 4.3 Pemakaian
-Pasangan membuka daftar, melihat kebutuhan beserta estimasi dan rekomendasinya, lalu memperbarui status pengerjaan dan pembayaran saat ada kemajuan.
+Pasangan membuka daftar, melihat yang perlu dikerjakan minggu ini, membuka kebutuhan untuk melihat estimasi, rekomendasi, dan pengingat, lalu memperbarui status pengerjaan dan pembayaran saat ada kemajuan. Kapan pun mereka bisa membuka menu **Referensi** untuk membaca panduan memilih vendor (bagian 11).
 
 ## 5. Penyesuaian Daftar
 
@@ -63,7 +64,7 @@ Tiap kebutuhan default punya **syarat tampil** berdasarkan jawaban awal. Daftar 
 
 Contoh:
 - "Siraman" tampil kalau acara siraman dipilih dan adat Jawa dipilih.
-- "Tambahan catering" tampil kalau jumlah tamu di atas batas tertentu (angkanya belum ditentukan, lihat bagian 11).
+- "Tambahan catering" tampil kalau jumlah tamu di atas batas tertentu (angkanya belum ditentukan, lihat bagian 14).
 
 Karena berbasis aturan, kombinasi agama dan adat bekerja tanpa paket khusus, dan menambah adat baru cukup menambah kebutuhan beserta syaratnya.
 
@@ -80,7 +81,8 @@ Karena berbasis aturan, kombinasi agama dan adat bekerja tanpa paket khusus, dan
 | Status pengerjaan | Lihat bagian 8 |
 | Status pembayaran | Belum bayar, DP, Lunas |
 | Deadline | Tanggal, dengan **H- dihitung otomatis** dari tanggal pernikahan |
-| Catatan | Teks |
+| Pengingat | Dari aplikasi, bukan diisi pasangan. Lihat bagian 12 |
+| Catatan kamu | Teks bebas dari pasangan |
 
 ## 7. Rekomendasi ("ke mana mencari")
 
@@ -101,12 +103,86 @@ Tidak ada pengambilan otomatis dari sosial media.
 
 Pasangan bisa menambah kebutuhan sendiri, menghapus, dan mengubah isi item mana pun (nama, estimasi, deadline, dan seterusnya). Ini berlaku juga untuk item dari daftar default.
 
-## 10. Data Default
+## 10. Tampilan (UI)
+
+Prinsip: **jangan menampilkan terlalu banyak informasi sekaligus**. Hal yang dirinci hanya muncul saat diperlukan. Mengikuti prinsip responsif di SPEC.md (mobile-first, tombol minimal 44px).
+
+### 10.1 Layar
+1. **Pertanyaan awal:** enam pertanyaan di bagian 4.1, dengan emoji pada pilihan acara.
+2. **Daftar kebutuhan:** lihat 10.2 sampai 10.5.
+3. **Detail kebutuhan:** lihat 10.6.
+4. **Referensi:** lihat bagian 11.
+
+### 10.2 Ringkasan di atas (kartu hero)
+Satu kartu berisi lingkaran progress besar ("3 dari 24"), nama modul, satu bar budget (estimasi dari total budget), dan satu kalimat penyemangat ("3 kebutuhan beres, tinggal 21 lagi"). Angka terbayar dan sisa tagihan tidak ditampilkan di sini, melainkan di detail.
+
+### 10.3 Bagian "Minggu ini"
+Menampilkan **3 kebutuhan dengan deadline terdekat** di atas daftar penuh. Tujuannya supaya pasangan langsung tahu apa yang perlu dikerjakan sekarang. **(usulan)** Aturan "terdekat" berdasarkan deadline H-; item yang sudah selesai tidak ditampilkan.
+
+### 10.4 Baris kebutuhan ringkas
+Tiap baris hanya menampilkan: **titik status**, nama, estimasi, dan deadline H-. Ketuk baris untuk membuka detail ringkas (cari di mana, status pengerjaan, status bayar, terbayar) dan tombol **"Tandai selesai"**.
+
+**Titik status tunggal** (menggantikan dua chip status):
+
+| Warna | Arti |
+|-------|------|
+| Abu | Belum mulai |
+| Kuning | Berjalan (sudah mulai, belum selesai atau belum lunas) |
+| Hijau | Selesai **dan** lunas |
+
+**(usulan)** Aturan lengkap pemetaan status ke warna perlu dikonfirmasi (lihat bagian 14).
+
+### 10.5 Pengelompokan dan tampilan daftar
+- Kebutuhan dikelompokkan **per acara**. Tiap kelompok bisa **dilipat**, dengan emoji dan progress di judulnya (misalnya "Lamaran 1/2"). **(usulan)** Default hanya kelompok terdekat yang terbuka.
+- Kebutuhan yang muncul karena adat tertentu diberi label, misalnya "Karena adat Jawa".
+- Ada pilihan tampilan **Kartu** dan **Tabel**. Tabel memuat kolom: kebutuhan, cari di, status, estimasi, terbayar, deadline. Di layar sempit tabel bisa digeser ke samping. **(usulan)** Kartu menjadi default di HP.
+- Saat kebutuhan ditandai selesai: titik berubah hijau, angka progress naik, dan muncul notifikasi singkat.
+
+### 10.6 Detail kebutuhan
+Berisi, berurutan:
+1. Nama, status ringkas (titik), dan deadline.
+2. Estimasi besar beserta kisaran untuk kota pasangan, lalu pilihan status pengerjaan dan status pembayaran.
+3. **Cari di mana?** Rekomendasi tampil sebagai **kartu yang bisa digeser horizontal**, satu per vendor, dengan tombol buka sosial media. Dibedakan antara "Rekomendasi tim" dan "Disimpan kamu". Ada tombol tambah link.
+4. **Pengingat untuk kebutuhan ini** (bagian 12).
+5. **Catatan kamu** (teks bebas dari pasangan).
+
+## 11. Menu Referensi
+
+Menu terpisah berisi **panduan membaca**: apa yang dibutuhkan, apa yang perlu dihindari, dan apa yang perlu ditanyakan saat memilih vendor. Fungsinya seperti tips and tricks.
+
+- **Halaman daftar:** kartu panduan (emoji, judul, perkiraan waktu baca, jumlah pertanyaan), kolom pencarian, dan filter kategori. **(usulan)** Kategori awal: Vendor, Acara adat, Dokumen, Budget.
+- **Halaman panduan:** tiga bagian tetap:
+  1. ✅ **Yang perlu disiapkan**
+  2. 🚫 **Yang perlu dihindari**
+  3. 💬 **Tanyakan ke vendor**, berupa daftar yang **bisa dicentang** supaya pasangan tahu mana yang sudah ditanyakan.
+- Di bawah panduan ada tombol untuk membuka kebutuhan terkait.
+- **(usulan)** Panduan awal: fotografer & videografer, catering, venue, MUA & busana, siraman adat Jawa, dokumen nikah di KUA. Daftar ini hanya contoh dari mockup.
+- Isi panduan harus **ditulis dan diverifikasi tim**. Isi di mockup hanya contoh dan tidak boleh dipakai apa adanya.
+
+## 12. Pengingat di Detail Kebutuhan
+
+Setiap kebutuhan bisa memiliki beberapa pengingat singkat dari aplikasi, dalam tiga jenis:
+
+| Jenis | Fungsi | Contoh |
+|-------|--------|--------|
+| 💬 Tanyakan | Hal yang perlu ditanyakan ke vendor | "Apakah file mentah ikut diberikan?" |
+| ⚠️ Hati-hati | Hal yang sering terlewat atau merugikan | "Cek biaya tambahan: luar kota, lembur, cetak album." |
+| 💡 Tips | Saran praktis | "Minta lihat satu album utuh, bukan hanya foto pilihan." |
+
+Tiap kebutuhan punya tautan ke panduan lengkap di Referensi. Pengingat dibedakan jelas dari **Catatan kamu** supaya tidak tertukar. Isinya ditulis dan dirawat tim, sama seperti panduan.
+
+## 13. Data Default
 
 - Isi default pertama disiapkan untuk **Islam + Jawa**, tetapi struktur aturannya (bagian 5) mendukung kombinasi lain.
 - Data default (kebutuhan, kisaran biaya, jenis tempat mencari) disiapkan dan dirawat oleh tim.
 
-## 11. Pertanyaan Terbuka (belum diputuskan, tidak saya asumsikan)
+## 14. Pertanyaan Terbuka (belum diputuskan, tidak saya asumsikan)
+
+- [ ] **Siapa yang menulis Referensi dan pengingat:** hanya tim, atau pasangan juga boleh menambahkan tips sendiri (seperti rekomendasi vendor)?
+- [ ] **Aturan titik status:** persisnya status pengerjaan dan status bayar apa yang menghasilkan abu, kuning, atau hijau? Contohnya, "Selesai" tetapi belum lunas berwarna apa?
+- [ ] **Aturan "Minggu ini":** hanya deadline dalam 7 hari, atau 3 item terdekat berapa pun jaraknya? Bagaimana bila deadline belum diisi?
+- [ ] **Daftar panduan awal di Referensi** dan siapa yang menulisnya.
+- [ ] **Isi pengingat per kebutuhan:** berapa banyak per kebutuhan, dan dari mana sumbernya?
 
 - [ ] **Kategori kebutuhan:** apa saja pengelompokannya? Pakai kategori Checklist SPEC.md atau daftar baru?
 - [ ] **Batas jumlah tamu** untuk kebutuhan yang bergantung ukuran tamu.
