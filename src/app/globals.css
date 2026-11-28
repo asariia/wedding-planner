@@ -11,8 +11,24 @@
   --color-sage: #cfe3c9;
   --color-lilac: #e3dcff;
 
+  /* Token tambahan dari Budget Planner (M3) */
+  --color-background: #fff8f1;
+  --color-foreground: #1e1b2e;
+  --color-blush-light: #fbe8e8;
+  --color-butter-light: #fdf6e3;
+  --color-sage-light: #e2f0e9;
+  --color-lilac-light: #ede5f3;
+  --color-ink-light: #6b6560;
+  --color-ink-lighter: #a39e98;
+  --color-border: #e8e2dc;
+  --color-card: #ffffff;
+  --color-danger: #e25c5c;
+  --color-success: #5dae8b;
+  --color-warning: #e2a84b;
+
   --font-sans: var(--font-geist-sans);
   --font-serif: var(--font-instrument-serif);
+  --font-mono: var(--font-geist-mono);
 
   --animate-marquee: marquee 28s linear infinite;
   --animate-float: float 6s ease-in-out infinite;
