@@ -1,26 +1,52 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #FFFAF7;
+  --foreground: #2D2A26;
+  --blush: #F2C4C4;
+  --blush-light: #FBE8E8;
+  --butter: #F5E6B8;
+  --butter-light: #FDF6E3;
+  --sage: #B8D4C8;
+  --sage-light: #E2F0E9;
+  --lilac: #C9B8D9;
+  --lilac-light: #EDE5F3;
+  --ink: #2D2A26;
+  --ink-light: #6B6560;
+  --ink-lighter: #A39E98;
+  --border: #E8E2DC;
+  --card: #FFFFFF;
+  --danger: #E25C5C;
+  --success: #5DAE8B;
+  --warning: #E2A84B;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-blush: var(--blush);
+  --color-blush-light: var(--blush-light);
+  --color-butter: var(--butter);
+  --color-butter-light: var(--butter-light);
+  --color-sage: var(--sage);
+  --color-sage-light: var(--sage-light);
+  --color-lilac: var(--lilac);
+  --color-lilac-light: var(--lilac-light);
+  --color-ink: var(--ink);
+  --color-ink-light: var(--ink-light);
+  --color-ink-lighter: var(--ink-lighter);
+  --color-border: var(--border);
+  --color-card: var(--card);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-serif: var(--font-instrument-serif);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
