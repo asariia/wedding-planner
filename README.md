@@ -7,16 +7,17 @@ Wedding planner dengan vibe Gen Z — clean, estetik, dan gampang dipakai.
 - [Next.js](https://nextjs.org) (App Router) + TypeScript
 - [Tailwind CSS](https://tailwindcss.com) v4
 - ESLint
+- [Bun](https://bun.sh) sebagai package manager & runtime
 
 ## Mulai Development
 
-Butuh **Node.js 20+**.
+Butuh **[Bun](https://bun.sh) 1.x** (install: `powershell -c "irm bun.sh/install.ps1 | iex"` di Windows, atau `curl -fsSL https://bun.sh/install | bash` di Mac/Linux).
 
 ```bash
 git clone <url-repo>
 cd wedding-planner
-npm install
-npm run dev
+bun install
+bun dev
 ```
 
 Buka http://localhost:3000.
@@ -33,10 +34,10 @@ public/         # gambar, ikon, aset statis
 
 | Perintah        | Fungsi                       |
 | --------------- | ---------------------------- |
-| `npm run dev`   | Jalankan server development  |
-| `npm run build` | Build untuk production       |
-| `npm run start` | Jalankan hasil build         |
-| `npm run lint`  | Cek kode dengan ESLint       |
+| `bun run dev`   | Jalankan server development  |
+| `bun run build` | Build untuk production       |
+| `bun run start` | Jalankan hasil build         |
+| `bun run lint`  | Cek kode dengan ESLint       |
 
 ## Cara Kolaborasi
 
@@ -47,7 +48,7 @@ public/         # gambar, ikon, aset statis
 2. Commit dengan pesan yang jelas, misal `feat: tambah halaman guest list`.
 3. Push branch, lalu buat **Pull Request** ke `main`.
 4. Minta minimal 1 teman review sebelum merge.
-5. Pastikan `npm run lint` dan `npm run build` lolos sebelum buka PR.
+5. Pastikan `bun run lint` dan `bun run build` lolos sebelum buka PR.
 
 ## Rencana Fitur (draft)
 
