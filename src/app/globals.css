@@ -1,52 +1,60 @@
 @import "tailwindcss";
 
-:root {
-  --background: #FFFAF7;
-  --foreground: #2D2A26;
-  --blush: #F2C4C4;
-  --blush-light: #FBE8E8;
-  --butter: #F5E6B8;
-  --butter-light: #FDF6E3;
-  --sage: #B8D4C8;
-  --sage-light: #E2F0E9;
-  --lilac: #C9B8D9;
-  --lilac-light: #EDE5F3;
-  --ink: #2D2A26;
-  --ink-light: #6B6560;
-  --ink-lighter: #A39E98;
-  --border: #E8E2DC;
-  --card: #FFFFFF;
-  --danger: #E25C5C;
-  --success: #5DAE8B;
-  --warning: #E2A84B;
+/* Design tokens — dipakai semua modul. Ubah di sini, bukan hardcode di komponen. */
+@theme {
+  --color-cream: #fff8f1;
+  --color-ink: #1e1b2e;
+  --color-ink-soft: #5b5670;
+  --color-blush: #ffd6e0;
+  --color-blush-deep: #ff7aa2;
+  --color-butter: #fff1b8;
+  --color-sage: #cfe3c9;
+  --color-lilac: #e3dcff;
+
+  /* Token tambahan dari Budget Planner (M3) */
+  --color-background: #fff8f1;
+  --color-foreground: #1e1b2e;
+  --color-blush-light: #fbe8e8;
+  --color-butter-light: #fdf6e3;
+  --color-sage-light: #e2f0e9;
+  --color-lilac-light: #ede5f3;
+  --color-ink-light: #6b6560;
+  --color-ink-lighter: #a39e98;
+  --color-border: #e8e2dc;
+  --color-card: #ffffff;
+  --color-danger: #e25c5c;
+  --color-success: #5dae8b;
+  --color-warning: #e2a84b;
+
+  --font-sans: var(--font-geist-sans);
+  --font-serif: var(--font-instrument-serif);
+  --font-mono: var(--font-geist-mono);
+
+  --animate-marquee: marquee 28s linear infinite;
+  --animate-float: float 6s ease-in-out infinite;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+    50% { transform: translateY(-10px) rotate(var(--r, 0deg)); }
+  }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-blush: var(--blush);
-  --color-blush-light: var(--blush-light);
-  --color-butter: var(--butter);
-  --color-butter-light: var(--butter-light);
-  --color-sage: var(--sage);
-  --color-sage-light: var(--sage-light);
-  --color-lilac: var(--lilac);
-  --color-lilac-light: var(--lilac-light);
-  --color-ink: var(--ink);
-  --color-ink-light: var(--ink-light);
-  --color-ink-lighter: var(--ink-lighter);
-  --color-border: var(--border);
-  --color-card: var(--card);
-  --color-danger: var(--danger);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-serif: var(--font-instrument-serif);
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
 }
