@@ -208,35 +208,34 @@ function Summary({ items, today }: { items: Item[]; today: Date }) {
 
       <Paper withBorder radius="lg" p="md">
         <Text fz="sm" fw={500} c="dimmed" mb="sm">Progres keseluruhan</Text>
-        <Stack gap="md">
-          <Group gap="md" align="center" wrap="nowrap">
-            <RingProgress
-              size={88}
-              thickness={9}
-              roundCaps
-              sections={[{ value: pct, color: "rose" }]}
-              label={<Text ta="center" fw={700} fz="md">{pct}%</Text>}
-              style={{ flex: "none" }}
-            />
-            <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
-              <Text fw={600} fz={{ base: "md", sm: "lg" }}>{done} dari {total} kebutuhan selesai</Text>
-              <Progress.Root size="lg" radius="xl" aria-label="Sebaran status kebutuhan">
-                {perStatus.filter((p) => p.n > 0).map((p) => (
-                  <Progress.Section key={p.s} value={(p.n / total) * 100} color={STATUS_COLOR[p.s]} />
-                ))}
-              </Progress.Root>
-            </Stack>
-          </Group>
-          <SimpleGrid cols={{ base: 2, xs: 3 }} spacing="md" verticalSpacing={8}>
-            {perStatus.map((p) => (
-              <Group key={p.s} gap={8} wrap="nowrap">
-                <Dot color={STATUS_COLOR[p.s]} />
-                <Text fz="sm" style={{ minWidth: 0 }}>{p.s}</Text>
-                <Text fz="sm" fw={700} ml="auto" style={{ fontVariantNumeric: "tabular-nums" }}>{p.n}</Text>
-              </Group>
-            ))}
-          </SimpleGrid>
-        </Stack>
+        <Group gap="lg" align="center" wrap="nowrap">
+          <RingProgress
+            size={88}
+            thickness={9}
+            roundCaps
+            sections={[{ value: pct, color: "rose" }]}
+            label={<Text ta="center" fw={700} fz="md">{pct}%</Text>}
+            style={{ flex: "none" }}
+          />
+          <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
+            <Text fw={600} fz={{ base: "md", sm: "lg" }}>{done} dari {total} kebutuhan selesai</Text>
+            <Progress.Root size="lg" radius="xl" aria-label="Perbandingan jumlah kebutuhan per status">
+              {perStatus.filter((p) => p.n > 0).map((p) => (
+                <Progress.Section key={p.s} value={(p.n / total) * 100} color={STATUS_COLOR[p.s]} />
+              ))}
+            </Progress.Root>
+          </Stack>
+        </Group>
+        <Text fz="xs" c="dimmed" mt="md" mb={6} ta="center">Jumlah kebutuhan per status</Text>
+        <Group gap="md" justify="center" style={{ rowGap: 6 }}>
+          {perStatus.map((p) => (
+            <Group key={p.s} gap={6} wrap="nowrap">
+              <Dot color={STATUS_COLOR[p.s]} />
+              <Text fz="sm">{p.s}</Text>
+              <Text fz="sm" fw={700} style={{ fontVariantNumeric: "tabular-nums" }}>{p.n}</Text>
+            </Group>
+          ))}
+        </Group>
       </Paper>
     </Stack>
   );
@@ -865,14 +864,6 @@ function CategoryModal({
 
 /* ---------- kerangka aplikasi ---------- */
 
-const NAV = ["Home", "Checklist", "Budget", "Tamu", "Lainnya"];
-
-function NavItems() {
-  return NAV.map((n) => (
-    <span key={n} className={n === "Checklist" ? "ck-navOn" : "ck-navOff"} aria-current={n === "Checklist" ? "page" : undefined}>{n}</span>
-  ));
-}
-
 /* ---------- halaman ---------- */
 
 export default function ChecklistApp() {
@@ -949,11 +940,6 @@ export default function ChecklistApp() {
   return (
     <MantineProvider theme={theme} defaultColorScheme="auto">
       <div className="ck-root">
-        <aside className="ck-sidebar" aria-label="Navigasi">
-          <Title order={2} className="ck-brand">Wedding Planner</Title>
-          <nav><NavItems /></nav>
-        </aside>
-
         <main className="ck-main">
           <Stack gap={4}>
             <Text fz="xs" tt="uppercase" lts="0.08em" c="dimmed">Persiapan pernikahan</Text>
@@ -996,8 +982,6 @@ export default function ChecklistApp() {
             </>
           )}
         </main>
-
-        <nav className="ck-bottomNav" aria-label="Navigasi"><NavItems /></nav>
 
         <div style={{ position: "fixed", left: 0, right: 0, bottom: 92, display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 400 }} role="status" aria-live="polite">
           {toast && <Paper shadow="md" radius="xl" px="md" py={8} bg="var(--mantine-color-dark-7)" c="white" fz="sm">{toast}</Paper>}
