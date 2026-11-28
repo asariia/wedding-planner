@@ -181,9 +181,8 @@ _Sheet: Pre Wedding Check List._
 Per acara (**Foto Prewed · Lamaran · Pengajian · Treatment**): daftar kebutuhan (venue, busana, MUA, konsumsi, dekorasi, dokumentasi, seserahan) dengan progress, link vendor, budget vs actual.
 
 ### M8 · Seserahan Tracker — P2
-_Sheet: Seserahan Tracker._
-**Kategori:** Mahar · Prayer Set · Make Up · Skincare · Body & Hair Care · Clothes · Accessories · Underwear · Box Seserahan · Lainnya.
-Field: item, brand/vendor, link belanja, status (Belum · Dalam Proses · Selesai), prioritas (Tinggi · Sedang · Rendah), budget, actual, tanggal beli, PIC. Ringkasan budget & progress per kategori.
+_Sheet: Seserahan Tracker._ **Spec detail: [`docs/modules/Spec-Seserahan-Tracker-02.md`](modules/Spec-Seserahan-Tracker-02.md)** (menggantikan ringkasan lama di sini).
+Rangkaian Lamaran · Hari H · Balasan; item masuk box/nampan dengan PIC pembawa; status otomatis dari catatan pembelian (qty sebagian); maks 3 opsi produk; profil ukuran CPW/CPP; Prayer Set ikut agama penerima; mode kejutan. Mahar pindah ke M3 Budget.
 
 ### M9 · Self-care & Persiapan — P2
 _Sheet: Bride Preparation, Preparation Options._
