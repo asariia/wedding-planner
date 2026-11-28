@@ -284,7 +284,7 @@ Semua data milik **Wedding**, bukan User → otomatis bisa dibagi ke pasangan.
 | M3 Budget              | _______ | `fitur/budget`         | Belum mulai |
 | M4 Vendor Hub          | _______ | `fitur/vendor`         | Belum mulai |
 | M5 Guest List          | _______ | `fitur/tamu`           | Belum mulai |
-| M6 Administrasi        | _______ | `fitur/administrasi`   | Belum mulai |
+| M6 Administrasi        | _______ | `fitur/sasa-administrator` | Belum mulai |
 | M7 Pre-Wedding         | _______ | `fitur/pre-wedding`    | Belum mulai |
 | M8 Seserahan           | _______ | `fitur/seserahan`      | Belum mulai |
 | M9 Self-care           | _______ | `fitur/self-care`      | Belum mulai |
