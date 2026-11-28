@@ -107,6 +107,9 @@ Pasangan bisa menambah kebutuhan sendiri, menghapus, dan mengubah isi item mana 
 
 Prinsip: **jangan menampilkan terlalu banyak informasi sekaligus**. Hal yang dirinci hanya muncul saat diperlukan. Mengikuti prinsip responsif di SPEC.md (mobile-first, tombol minimal 44px).
 
+### 10.0 Alamat (route)
+Modul ini memakai **`/app/pre-wedding`** (folder `src/app/app/pre-wedding/`). Menu Referensi di `/app/pre-wedding/referensi`. **(usulan)** Struktur folder mengikuti pola modul Checklist: `page.tsx`, komponen utama, `data.ts`, dan file CSS.
+
 ### 10.1 Layar
 1. **Pertanyaan awal:** enam pertanyaan di bagian 4.1, dengan emoji pada pilihan acara.
 2. **Daftar kebutuhan:** lihat 10.2 sampai 10.5.
@@ -192,5 +195,6 @@ Tiap kebutuhan punya tautan ke panduan lengkap di Referensi. Pengingat dibedakan
 - [ ] **PIC:** apakah tiap kebutuhan punya PIC seperti di SPEC.md?
 - [ ] **Jawaban awal bisa diubah belakangan?** Kalau diubah, bagaimana nasib daftar yang sudah diedit?
 - [ ] **Duplikasi dengan M2, M7, M8, M9:** modul ini berdiri sendiri, jadi data yang mirip bisa terisi dua kali. Apakah ini diterima, atau perlu aturan nanti?
-- [ ] **Nama modul** dan posisinya di sitemap (`/app/...`).
+- [ ] **Nasib M7 (Pre-Wedding & Lamaran) di SPEC.md:** alamat `/app/pre-wedding` kini dipakai modul ini. Apakah M7 digabung ke modul ini, diganti, atau dipindah ke alamat lain?
+- [ ] **Nama tampilan modul** di menu (judul untuk pasangan).
 - [ ] **Backend:** mengikuti keputusan terbuka di SPEC.md (Supabase atau localStorage).
