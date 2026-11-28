@@ -1,0 +1,52 @@
+/* Token warna lokal modul Administrasi.
+   Sementara dipakai sampai design system (fitur/fondasi) tersedia di globals.css;
+   nilainya mengikuti palet blush / butter / sage / lilac + ink dari SPEC §9. */
+.adm {
+  --adm-bg: #fbf7f4;
+  --adm-surface: #ffffff;
+  --adm-ink: #2b2430;
+  --adm-ink-soft: #6b6272;
+  --adm-line: #eadfdc;
+  --adm-blush: #f6d9de;
+  --adm-butter: #f7e8b8;
+  --adm-sage: #cfe3d0;
+  --adm-sage-strong: #3f7a4f;
+  --adm-lilac: #e3dcf3;
+  --adm-accent: #a1415a;
+  background: var(--adm-bg);
+  color: var(--adm-ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  .adm {
+    --adm-bg: #17131a;
+    --adm-surface: #211b25;
+    --adm-ink: #f3ecf4;
+    --adm-ink-soft: #b6aabb;
+    --adm-line: #3a303f;
+    --adm-blush: #4a2a35;
+    --adm-butter: #4a4125;
+    --adm-sage: #2b4332;
+    --adm-sage-strong: #8fd0a1;
+    --adm-lilac: #3a3350;
+    --adm-accent: #f0a3b8;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .adm-pop {
+    animation: adm-pop 0.5s ease-out;
+  }
+}
+
+@keyframes adm-pop {
+  0% {
+    transform: scale(0.96);
+  }
+  60% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
