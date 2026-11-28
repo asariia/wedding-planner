@@ -2,40 +2,17 @@
    Memakai CSS biasa berawalan ck- (bukan CSS Module) karena next.config.ts memproses semua *.css lewat loader Tailwind. */
 
 .ck-root {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  /* konten lebar (filter, papan Card) tidak boleh melebarkan <main> milik layout bersama */
+  contain: inline-size;
   min-height: 100vh;
   background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-8));
   color: var(--mantine-color-text);
 }
-.ck-sidebar { display: none; }
 .ck-main {
   display: flex; flex-direction: column; gap: 20px;
-  padding: 24px 16px 104px; min-width: 0; width: 100%; max-width: 1040px; margin: 0 auto;
+  padding: 24px 16px 40px; min-width: 0; width: 100%; max-width: 1040px; margin: 0 auto;
 }
-.ck-bottomNav {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 200;
-  display: grid; grid-template-columns: repeat(5, 1fr);
-  background: var(--mantine-color-body); border-top: 1px solid var(--mantine-color-default-border);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
-}
-.ck-navOn, .ck-navOff { text-align: center; font-size: 12px; padding: 10px 2px; border-radius: 8px; }
-.ck-navOn { color: var(--mantine-primary-color-light-color); font-weight: 600; background: var(--mantine-primary-color-light); }
-.ck-navOff { color: var(--mantine-color-dimmed); }
-.ck-brand { font-size: 1.5rem; padding: 0 12px; }
-
-@media (min-width: 1024px) {
-  .ck-root { grid-template-columns: 232px minmax(0, 1fr); }
-  .ck-bottomNav { display: none; }
-  .ck-sidebar {
-    display: flex; flex-direction: column; gap: 20px; padding: 28px 16px;
-    border-right: 1px solid var(--mantine-color-default-border); background: var(--mantine-color-body);
-    position: sticky; top: 0; height: 100vh;
-  }
-  .ck-sidebar nav { display: flex; flex-direction: column; gap: 4px; }
-  .ck-sidebar .ck-navOn, .ck-sidebar .ck-navOff { text-align: left; font-size: 14px; padding: 10px 12px; }
-  .ck-main { padding: 40px 32px 64px; }
-}
+@media (min-width: 1024px) { .ck-main { padding: 40px 32px 64px; } }
 
 /* filter status: satu baris, bisa digeser di layar sempit */
 .ck-filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
@@ -88,4 +65,9 @@
   .ck-foot-actions > * { flex: 1 1 100%; }
   .ck-foot-actions > button[type="submit"] { order: -2; }
   .ck-foot-actions > button:not([type="submit"]):not(:first-child) { order: -1; }
+}
+
+/* layar sempit: sembunyikan ikon tombol aksi supaya teks "Tambah kebutuhan" tidak terpotong */
+@media (max-width: 420px) {
+  .ck-act .mantine-Button-section { display: none; }
 }
