@@ -12,6 +12,7 @@ import {
   type HandledAt,
   type MetaMap,
   type Milestone,
+  type Party,
   type Status,
   type StatusMap,
 } from "./data";
@@ -30,6 +31,7 @@ export type PersistedState = {
 
 const STATUSES: Status[] = ["belum", "proses", "selesai", "na"];
 const MILESTONE_STATUSES = ["belum", "proses", "selesai"];
+const APPLIES: AdminDocument["appliesTo"][] = ["both", "cpp", "cpw"];
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
@@ -37,26 +39,6 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 function str(v: unknown, max: number): string {
   return typeof v === "string" ? v.slice(0, max) : "";
-}
-
-function isStatus(v: unknown): v is Status {
-  return typeof v === "string" && STATUSES.includes(v as Status);
-}
-
-/**
- * Baca status satu dokumen. Mendukung format lama {cpp, cpw}: kedua pihak
- * digabung menjadi satu status (semua selesai → selesai; ada yang jalan → proses).
- */
-function readStatus(raw: unknown): Status {
-  if (isStatus(raw)) return raw;
-  if (!isRecord(raw)) return "belum";
-  const parts = [raw.cpp, raw.cpw].filter(isStatus);
-  const active = parts.filter((s) => s !== "na");
-  if (parts.length === 0) return "belum";
-  if (active.length === 0) return "na";
-  if (active.every((s) => s === "selesai")) return "selesai";
-  if (active.some((s) => s === "proses" || s === "selesai")) return "proses";
-  return "belum";
 }
 
 function loadCustomDocs(raw: unknown): AdminDocument[] {
@@ -70,12 +52,14 @@ function loadCustomDocs(raw: unknown): AdminDocument[] {
     if (!id.startsWith("custom-") || !title || seen.has(id)) continue;
     if (!GROUP_KEYS.includes(item.group as GroupKey)) continue;
     if (!HANDLED_OPTIONS.includes(item.handledAt as HandledAt)) continue;
+    if (!APPLIES.includes(item.appliesTo as AdminDocument["appliesTo"])) continue;
     seen.add(id);
     out.push({
       id,
       title,
       group: item.group as GroupKey,
       handledAt: item.handledAt as HandledAt,
+      appliesTo: item.appliesTo as AdminDocument["appliesTo"],
       isCustom: true,
     });
   }
@@ -96,7 +80,14 @@ export function loadState(): PersistedState | null {
     const statuses = initialStatuses(docs);
     if (isRecord(data.statuses)) {
       for (const doc of docs) {
-        if (doc.id in data.statuses) statuses[doc.id] = readStatus(data.statuses[doc.id]);
+        const saved = data.statuses[doc.id];
+        if (!isRecord(saved)) continue;
+        for (const party of ["cpp", "cpw"] as Party[]) {
+          const s = saved[party];
+          if (typeof s === "string" && STATUSES.includes(s as Status)) {
+            statuses[doc.id][party] = s as Status;
+          }
+        }
       }
     }
 

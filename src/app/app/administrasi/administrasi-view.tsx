@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  APPLIES_LABEL,
   CONDITIONS,
   DEFAULT_PROFILE,
   DOCUMENTS,
@@ -16,13 +17,17 @@ import {
   GROUPS,
   HANDLED_OPTIONS,
   INITIAL_MILESTONES,
-  PIC_SUGGESTIONS,
+  MOCK_CONTEXT,
+  PARTY_FULL,
+  PARTY_LABEL,
   STATUS_LABEL,
+  appliesToParty,
+  cellStatus,
   computeProgress,
   daysBetween,
   deadlineLabel,
-  docStatus,
   initialStatuses,
+  itemStatus,
   type AdminDocument,
   type AdminProfile,
   type ConditionKey,
@@ -32,11 +37,15 @@ import {
   type MetaMap,
   type Milestone,
   type MilestoneStatus,
+  type Party,
   type Progress,
   type Status,
   type StatusMap,
 } from "@/lib/administrasi/data";
 import { clearState, loadState, saveState } from "@/lib/administrasi/storage";
+
+const ME = MOCK_CONTEXT.me;
+const PARTNER: Party = ME === "cpw" ? "cpp" : "cpw";
 
 const STATUS_ICON: Record<Status, string> = {
   belum: "○",
@@ -56,9 +65,8 @@ const STATUS_STYLE: Record<Status, string> = {
 const FIELD =
   "min-h-11 w-full rounded-xl border border-[var(--adm-line)] bg-[var(--adm-bg)] px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[var(--adm-accent)]";
 
-const ROW_GRID = "lg:grid-cols-[minmax(0,1fr)_110px_220px]";
-
 type StatusFilter = "all" | "belum" | "proses" | "selesai";
+type PartyFilter = "all" | "me" | "partner";
 
 function todayISO(): string {
   const d = new Date();
@@ -111,6 +119,7 @@ function AdministrasiContent() {
     () => saved?.milestones ?? INITIAL_MILESTONES,
   );
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [partyFilter, setPartyFilter] = useState<PartyFilter>("all");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -144,16 +153,25 @@ function AdministrasiContent() {
     () => computeProgress(docs, statuses, profile),
     [docs, statuses, profile],
   );
+  const byParty = useMemo(
+    () => ({
+      cpp: computeProgress(docs, statuses, profile, "cpp"),
+      cpw: computeProgress(docs, statuses, profile, "cpw"),
+    }),
+    [docs, statuses, profile],
+  );
 
-  const statusOf = (d: AdminDocument) => docStatus(d, statuses, profile);
   const remainingDocs = docs.filter((d) => {
-    const s = statusOf(d);
+    const s = itemStatus(d, statuses, profile);
     return s !== "selesai" && s !== "na";
   });
   const ready = total.total > 0 && total.done === total.total;
 
-  function setStatus(docId: string, status: Status) {
-    setStatuses((prev) => ({ ...prev, [docId]: status }));
+  function setCell(docId: string, party: Party, status: Status) {
+    setStatuses((prev) => ({
+      ...prev,
+      [docId]: { ...(prev[docId] ?? { cpp: "belum", cpw: "belum" }), [party]: status },
+    }));
     setOpenMenu(null);
   }
 
@@ -162,7 +180,12 @@ function AdministrasiContent() {
       const next = { ...prev };
       for (const doc of docs) {
         if (doc.group !== group) continue;
-        if (docStatus(doc, prev, profile) !== "na") next[doc.id] = "selesai";
+        const cell = { ...(next[doc.id] ?? { cpp: "belum", cpw: "belum" }) };
+        for (const party of ["cpp", "cpw"] as Party[]) {
+          const s = cellStatus(doc, party, prev, profile);
+          if (s !== null && s !== "na") cell[party] = "selesai";
+        }
+        next[doc.id] = cell;
       }
       return next;
     });
@@ -172,10 +195,10 @@ function AdministrasiContent() {
     setMeta((prev) => ({ ...prev, [id]: { ...(prev[id] ?? EMPTY_META), ...patch } }));
   }
 
-  function addDoc(input: Pick<AdminDocument, "title" | "group" | "handledAt">) {
+  function addDoc(input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">) {
     const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     setCustomDocs((prev) => [...prev, { ...input, id, isCustom: true }]);
-    setStatuses((prev) => ({ ...prev, [id]: "belum" }));
+    setStatuses((prev) => ({ ...prev, [id]: { cpp: "belum", cpw: "belum" } }));
     setNewOpen(false);
     setDetailId(id);
   }
@@ -220,10 +243,15 @@ function AdministrasiContent() {
   }
 
   // ---- filter -----------------------------------------------------------
+  const filterParty: Party | undefined =
+    partyFilter === "me" ? ME : partyFilter === "partner" ? PARTNER : undefined;
   const q = query.trim().toLowerCase();
 
   function isVisible(doc: AdminDocument): boolean {
-    if (statusFilter !== "all" && statusOf(doc) !== statusFilter) return false;
+    if (filterParty && !appliesToParty(doc, filterParty)) return false;
+    if (statusFilter !== "all") {
+      if (itemStatus(doc, statuses, profile, filterParty) !== statusFilter) return false;
+    }
     if (q) {
       const hay = `${doc.title} ${doc.formCode ?? ""} ${doc.handledAt}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -241,7 +269,8 @@ function AdministrasiContent() {
   const nextUp = [...remainingDocs]
     .sort((a, b) => {
       const rank = (d: AdminDocument) =>
-        (isOverdue(d) ? 0 : 2) + (statusOf(d) === "proses" ? 0 : 1);
+        (isOverdue(d) ? 0 : 2) +
+        (itemStatus(d, statuses, profile) === "proses" ? 0 : 1);
       return rank(a) - rank(b);
     })
     .slice(0, 2);
@@ -257,8 +286,9 @@ function AdministrasiContent() {
             Administrasi
           </h1>
           <p className="mt-1 max-w-2xl text-[var(--adm-ink-soft)]">
-            Dokumen nikah yang kalian urus bareng, dari RT/RW sampai KUA. Ketuk
-            kotak untuk menandai selesai, ketuk nama dokumen untuk detail.
+            Pantau dokumen nikah {PARTY_FULL.cpp} dan {PARTY_FULL.cpw} dari RT/RW
+            sampai KUA. Ketuk kotak untuk menandai selesai, ketuk nama dokumen
+            untuk detail.
           </p>
         </header>
 
@@ -270,16 +300,9 @@ function AdministrasiContent() {
           <div className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5 sm:p-6">
             <div className="flex flex-col items-center gap-5 sm:flex-row">
               <ProgressRing done={total.done} total={total.total} />
-              <div className="w-full">
-                <p className="text-lg font-semibold">
-                  {total.done} dari {total.total} dokumen selesai
-                </p>
-                <p className="mb-3 text-sm text-[var(--adm-ink-soft)]">
-                  {total.total - total.done === 0
-                    ? "Semua beres."
-                    : `${total.total - total.done} lagi untuk diselesaikan berdua.`}
-                </p>
-                <ProgressBar progress={total} />
+              <div className="w-full space-y-4">
+                <PartyBar party="cpp" progress={byParty.cpp} isMe={ME === "cpp"} />
+                <PartyBar party="cpw" progress={byParty.cpw} isMe={ME === "cpw"} />
               </div>
             </div>
             <ul className="mt-5 flex flex-wrap gap-2 text-sm">
@@ -319,7 +342,7 @@ function AdministrasiContent() {
                   {nextUp.map((d) => (
                     <li key={d.id} className="flex items-start gap-2">
                       <span aria-hidden className="mt-0.5">
-                        {STATUS_ICON[statusOf(d)]}
+                        {STATUS_ICON[itemStatus(d, statuses, profile)]}
                       </span>
                       <span className="min-w-0 text-sm">
                         <button
@@ -376,17 +399,29 @@ function AdministrasiContent() {
 
         {/* Toolbar */}
         <section aria-label="Filter" className="space-y-3">
-          <Segmented
-            label="Filter status"
-            value={statusFilter}
-            onChange={(v) => setStatusFilter(v as StatusFilter)}
-            options={[
-              ["all", "Semua"],
-              ["belum", "Belum"],
-              ["proses", "Berproses"],
-              ["selesai", "Selesai"],
-            ]}
-          />
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <Segmented
+              label="Filter status"
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v as StatusFilter)}
+              options={[
+                ["all", "Semua"],
+                ["belum", "Belum"],
+                ["proses", "Berproses"],
+                ["selesai", "Selesai"],
+              ]}
+            />
+            <Segmented
+              label="Filter pihak"
+              value={partyFilter}
+              onChange={(v) => setPartyFilter(v as PartyFilter)}
+              options={[
+                ["all", "Semua"],
+                ["me", `Punya saya (${PARTY_LABEL[ME]})`],
+                ["partner", `Pasangan (${PARTY_LABEL[PARTNER]})`],
+              ]}
+            />
+          </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <input
               type="search"
@@ -458,17 +493,18 @@ function AdministrasiContent() {
                   <>
                     <div
                       aria-hidden
-                      className={`hidden grid-cols-[minmax(0,1fr)_110px_220px] gap-3 border-b border-[var(--adm-line)] px-5 py-2 text-xs font-medium uppercase tracking-wide text-[var(--adm-ink-soft)] lg:grid`}
+                      className="hidden grid-cols-[minmax(0,1fr)_110px_170px_170px] gap-3 border-b border-[var(--adm-line)] px-5 py-2 text-xs font-medium uppercase tracking-wide text-[var(--adm-ink-soft)] lg:grid"
                     >
                       <span>Dokumen</span>
                       <span>Diurus di</span>
-                      <span>Status</span>
+                      <span>{PARTY_LABEL.cpp}</span>
+                      <span>{PARTY_LABEL.cpw}</span>
                     </div>
                     <ul className="divide-y divide-[var(--adm-line)]">
                       {groupDocs.map((doc) => (
                         <li
                           key={doc.id}
-                          className={`grid gap-3 px-4 py-3 sm:px-5 ${ROW_GRID} lg:items-center`}
+                          className="grid gap-3 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_110px_170px_170px] lg:items-center"
                         >
                           <div className="min-w-0">
                             <button
@@ -483,7 +519,7 @@ function AdministrasiContent() {
                               doc={doc}
                               meta={meta[doc.id]}
                               today={today}
-                              status={statusOf(doc)}
+                              status={itemStatus(doc, statuses, profile)}
                             />
                             <p className="mt-1 lg:hidden">
                               <HandledBadge value={doc.handledAt} code={doc.formCode} />
@@ -492,18 +528,25 @@ function AdministrasiContent() {
                           <div className="hidden lg:block">
                             <HandledBadge value={doc.handledAt} code={doc.formCode} />
                           </div>
-                          <StatusCell
-                            doc={doc}
-                            status={statusOf(doc)}
-                            lockedByProfile={
-                              doc.conditionKey !== undefined &&
-                              !profile[doc.conditionKey]
-                            }
-                            menuId={doc.id}
-                            openMenu={openMenu}
-                            setOpenMenu={setOpenMenu}
-                            onSet={(s) => setStatus(doc.id, s)}
-                          />
+                          <div className="grid grid-cols-2 gap-2 lg:contents">
+                            {(["cpp", "cpw"] as Party[]).map((party) => (
+                              <StatusCell
+                                key={party}
+                                doc={doc}
+                                party={party}
+                                status={cellStatus(doc, party, statuses, profile)}
+                                isMe={party === ME}
+                                lockedByProfile={
+                                  doc.conditionKey !== undefined &&
+                                  !profile[doc.conditionKey]
+                                }
+                                menuId={`${doc.id}:${party}`}
+                                openMenu={openMenu}
+                                setOpenMenu={setOpenMenu}
+                                onSet={(s) => setCell(doc.id, party, s)}
+                              />
+                            ))}
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -598,14 +641,12 @@ function AdministrasiContent() {
         <DetailPanel
           key={detailDoc.id}
           doc={detailDoc}
-          status={statusOf(detailDoc)}
-          lockedByProfile={
-            detailDoc.conditionKey !== undefined && !profile[detailDoc.conditionKey]
-          }
+          statuses={statuses}
+          profile={profile}
           meta={meta[detailDoc.id] ?? EMPTY_META}
           today={today}
           onClose={() => setDetailId(null)}
-          onSetStatus={(s) => setStatus(detailDoc.id, s)}
+          onSetCell={(party, s) => setCell(detailDoc.id, party, s)}
           onMeta={(patch) => updateMeta(detailDoc.id, patch)}
           onRename={(title) => renameDoc(detailDoc.id, title)}
           onDelete={() => {
@@ -633,10 +674,12 @@ function groupProgress(
   let total = 0;
   for (const doc of docs) {
     if (doc.group !== group) continue;
-    const s = docStatus(doc, statuses, profile);
-    if (s === "na") continue;
-    total += 1;
-    if (s === "selesai") done += 1;
+    for (const party of ["cpp", "cpw"] as Party[]) {
+      const s = cellStatus(doc, party, statuses, profile);
+      if (s === null || s === "na") continue;
+      total += 1;
+      if (s === "selesai") done += 1;
+    }
   }
   return { done, total };
 }
@@ -693,7 +736,7 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
     <div
       className="relative h-36 w-36 shrink-0"
       role="img"
-      aria-label={`${done} dari ${total} dokumen selesai`}
+      aria-label={`${done} dari ${total} centang selesai`}
     >
       <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90">
         <circle cx="64" cy="64" r={r} fill="none" strokeWidth="12" stroke="var(--adm-line)" />
@@ -720,21 +763,43 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
   );
 }
 
-function ProgressBar({ progress }: { progress: Progress }) {
+function PartyBar({
+  party,
+  progress,
+  isMe,
+}: {
+  party: Party;
+  progress: Progress;
+  isMe: boolean;
+}) {
   const pct = progress.total === 0 ? 0 : (progress.done / progress.total) * 100;
   return (
-    <div
-      role="progressbar"
-      aria-label="Progress dokumen"
-      aria-valuemin={0}
-      aria-valuemax={progress.total}
-      aria-valuenow={progress.done}
-      className="h-2.5 overflow-hidden rounded-full bg-[var(--adm-line)]"
-    >
+    <div>
+      <div className="mb-1 flex items-baseline justify-between text-sm">
+        <span className="font-medium">
+          {PARTY_LABEL[party]}{" "}
+          <span className="font-normal text-[var(--adm-ink-soft)]">
+            {PARTY_FULL[party]}
+            {isMe ? " (kamu)" : ""}
+          </span>
+        </span>
+        <span className="text-[var(--adm-ink-soft)]">
+          {progress.done}/{progress.total}
+        </span>
+      </div>
       <div
-        className="h-full rounded-full bg-[var(--adm-sage-strong)]"
-        style={{ width: `${pct}%`, transition: "width 0.4s ease" }}
-      />
+        role="progressbar"
+        aria-label={`Progress ${PARTY_LABEL[party]}`}
+        aria-valuemin={0}
+        aria-valuemax={progress.total}
+        aria-valuenow={progress.done}
+        className="h-2.5 overflow-hidden rounded-full bg-[var(--adm-line)]"
+      >
+        <div
+          className="h-full rounded-full bg-[var(--adm-sage-strong)]"
+          style={{ width: `${pct}%`, transition: "width 0.4s ease" }}
+        />
+      </div>
     </div>
   );
 }
@@ -813,7 +878,7 @@ function Segmented({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex flex-wrap gap-1 rounded-2xl bg-[var(--adm-surface)] p-1 ring-1 ring-[var(--adm-line)]"
+      className="flex flex-wrap gap-1 rounded-2xl bg-[var(--adm-surface)] p-1 ring-1 ring-[var(--adm-line)]"
     >
       {options.map(([v, text]) => (
         <button
@@ -836,7 +901,9 @@ function Segmented({
 
 function StatusCell({
   doc,
+  party,
   status,
+  isMe,
   lockedByProfile,
   menuId,
   openMenu,
@@ -844,7 +911,9 @@ function StatusCell({
   onSet,
 }: {
   doc: AdminDocument;
-  status: Status;
+  party: Party;
+  status: Status | null;
+  isMe: boolean;
   /** Item kondisional yang dimatikan lewat Profil Administrasi. */
   lockedByProfile: boolean;
   menuId: string;
@@ -852,7 +921,20 @@ function StatusCell({
   setOpenMenu: (id: string | null) => void;
   onSet: (s: Status) => void;
 }) {
+  if (status === null) {
+    return (
+      <div
+        className="flex min-h-11 items-center justify-center rounded-xl text-[var(--adm-ink-soft)]"
+        aria-label={`${PARTY_LABEL[party]}: tidak berlaku untuk dokumen ini`}
+      >
+        <span aria-hidden>—</span>
+        <span className="ml-2 text-xs lg:sr-only">{PARTY_LABEL[party]}</span>
+      </div>
+    );
+  }
+
   const open = openMenu === menuId;
+  const accent = isMe ? "ring-2 ring-[var(--adm-accent)]/60" : "";
 
   if (lockedByProfile) {
     return (
@@ -861,6 +943,7 @@ function StatusCell({
         title="Atur di Profil administrasi"
       >
         <span aria-hidden>{STATUS_ICON.na}</span>
+        <span className="font-medium">{PARTY_LABEL[party]}</span>
         <span className="text-xs">Tidak berlaku</span>
       </div>
     );
@@ -873,11 +956,11 @@ function StatusCell({
         if (e.key === "Escape") setOpenMenu(null);
       }}
     >
-      <div className="flex rounded-xl">
+      <div className={`flex rounded-xl ${accent}`}>
         <button
           type="button"
           onClick={() => onSet(status === "selesai" ? "belum" : "selesai")}
-          aria-label={`${STATUS_LABEL[status]}: ${doc.title}. Ketuk untuk ${
+          aria-label={`${PARTY_LABEL[party]}, ${STATUS_LABEL[status]}: ${doc.title}. Ketuk untuk ${
             status === "selesai" ? "batalkan" : "tandai selesai"
           }`}
           className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-l-xl px-3 text-left text-sm ${STATUS_STYLE[status]}`}
@@ -885,14 +968,15 @@ function StatusCell({
           <span aria-hidden className="w-4 text-center">
             {STATUS_ICON[status]}
           </span>
-          <span className="truncate font-medium">{STATUS_LABEL[status]}</span>
+          <span className="font-medium">{PARTY_LABEL[party]}</span>
+          <span className="truncate text-xs">{STATUS_LABEL[status]}</span>
         </button>
         <button
           type="button"
           onClick={() => setOpenMenu(open ? null : menuId)}
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label={`Ubah status: ${doc.title}`}
+          aria-label={`Ubah status ${PARTY_LABEL[party]}: ${doc.title}`}
           className={`min-h-11 w-9 rounded-r-xl border-l border-[var(--adm-line)] ${STATUS_STYLE[status]}`}
         >
           <span aria-hidden>▾</span>
@@ -1011,28 +1095,29 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function DetailPanel({
   doc,
-  status,
-  lockedByProfile,
+  statuses,
+  profile,
   meta,
   today,
   onClose,
-  onSetStatus,
+  onSetCell,
   onMeta,
   onRename,
   onDelete,
 }: {
   doc: AdminDocument;
-  status: Status;
-  lockedByProfile: boolean;
+  statuses: StatusMap;
+  profile: AdminProfile;
   meta: DocMeta;
   today: string;
   onClose: () => void;
-  onSetStatus: (s: Status) => void;
+  onSetCell: (party: Party, s: Status) => void;
   onMeta: (patch: Partial<DocMeta>) => void;
   onRename: (title: string) => void;
   onDelete: () => void;
 }) {
   const days = meta.deadline ? daysBetween(today, meta.deadline) : null;
+  const status = itemStatus(doc, statuses, profile);
 
   return (
     <Sheet label={`Detail dokumen: ${doc.title}`} onClose={onClose}>
@@ -1058,6 +1143,9 @@ function DetailPanel({
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <HandledBadge value={doc.handledAt} code={doc.formCode} />
+        <span className="rounded-full bg-[var(--adm-butter)] px-2.5 py-0.5 text-xs font-medium">
+          {APPLIES_LABEL[doc.appliesTo]}
+        </span>
         {doc.isCustom && (
           <span className="rounded-full bg-[var(--adm-blush)] px-2.5 py-0.5 text-xs font-medium">
             Tambahan
@@ -1069,26 +1157,44 @@ function DetailPanel({
       </div>
 
       <div className="space-y-4">
-        {lockedByProfile ? (
-          <p className="rounded-xl bg-[var(--adm-bg)] p-3 text-sm text-[var(--adm-ink-soft)]">
-            Dokumen ini tidak berlaku untuk kalian. Aktifkan di{" "}
-            <strong>Profil administrasi</strong> jika ternyata dibutuhkan.
-          </p>
-        ) : (
-          <Field label="Status">
-            <select
-              value={status}
-              onChange={(e) => onSetStatus(e.target.value as Status)}
-              className={FIELD}
-            >
-              {(["belum", "proses", "selesai", "na"] as Status[]).map((opt) => (
-                <option key={opt} value={opt}>
-                  {STATUS_LABEL[opt]}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-medium text-[var(--adm-ink-soft)]">
+            Status
+          </legend>
+          {(["cpp", "cpw"] as Party[]).map((party) => {
+            const s = cellStatus(doc, party, statuses, profile);
+            if (s === null) {
+              return (
+                <p key={party} className="text-sm text-[var(--adm-ink-soft)]">
+                  <strong>{PARTY_LABEL[party]}:</strong> tidak berlaku untuk dokumen ini.
+                </p>
+              );
+            }
+            if (doc.conditionKey && !profile[doc.conditionKey]) {
+              return (
+                <p key={party} className="text-sm text-[var(--adm-ink-soft)]">
+                  <strong>{PARTY_LABEL[party]}:</strong> tidak berlaku. Aktifkan di
+                  Profil administrasi.
+                </p>
+              );
+            }
+            return (
+              <Field key={party} label={`${PARTY_LABEL[party]}${party === ME ? " (kamu)" : ""}`}>
+                <select
+                  value={s}
+                  onChange={(e) => onSetCell(party, e.target.value as Status)}
+                  className={FIELD}
+                >
+                  {(["belum", "proses", "selesai", "na"] as Status[]).map((opt) => (
+                    <option key={opt} value={opt}>
+                      {STATUS_LABEL[opt]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            );
+          })}
+        </fieldset>
 
         <Field label="Tenggat">
           <input
@@ -1110,21 +1216,15 @@ function DetailPanel({
           )}
         </Field>
 
-        <Field label="PIC (siapa yang mengurus)">
+        <Field label="PIC (yang mengurus)">
           <input
             type="text"
-            list="adm-pic-suggestions"
             value={meta.pic}
             onChange={(e) => onMeta({ pic: e.target.value })}
-            placeholder="Mis. Aku, Pasangan, Ibu"
+            placeholder="Mis. Ibu, Kak Rani"
             maxLength={80}
             className={FIELD}
           />
-          <datalist id="adm-pic-suggestions">
-            {PIC_SUGGESTIONS.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
         </Field>
 
         <Field label="Catatan">
@@ -1170,11 +1270,14 @@ function NewDocDialog({
   onCreate,
 }: {
   onClose: () => void;
-  onCreate: (input: Pick<AdminDocument, "title" | "group" | "handledAt">) => void;
+  onCreate: (
+    input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">,
+  ) => void;
 }) {
   const [title, setTitle] = useState("");
   const [group, setGroup] = useState<GroupKey>("pendaftaran");
   const [handledAt, setHandledAt] = useState<HandledAt>("Mandiri");
+  const [appliesTo, setAppliesTo] = useState<AdminDocument["appliesTo"]>("both");
   const trimmed = title.trim();
 
   return (
@@ -1188,7 +1291,7 @@ function NewDocDialog({
         onSubmit={(e) => {
           e.preventDefault();
           if (!trimmed) return;
-          onCreate({ title: trimmed, group, handledAt });
+          onCreate({ title: trimmed, group, handledAt, appliesTo });
         }}
       >
         <Field label="Nama dokumen">
@@ -1224,6 +1327,19 @@ function NewDocDialog({
             {HANDLED_OPTIONS.map((h) => (
               <option key={h} value={h}>
                 {h}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Berlaku untuk">
+          <select
+            value={appliesTo}
+            onChange={(e) => setAppliesTo(e.target.value as AdminDocument["appliesTo"])}
+            className={FIELD}
+          >
+            {(Object.keys(APPLIES_LABEL) as AdminDocument["appliesTo"][]).map((k) => (
+              <option key={k} value={k}>
+                {APPLIES_LABEL[k]}
               </option>
             ))}
           </select>
