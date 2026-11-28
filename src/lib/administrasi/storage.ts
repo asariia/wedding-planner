@@ -52,14 +52,16 @@ function loadCustomDocs(raw: unknown): AdminDocument[] {
     if (!id.startsWith("custom-") || !title || seen.has(id)) continue;
     if (!GROUP_KEYS.includes(item.group as GroupKey)) continue;
     if (!HANDLED_OPTIONS.includes(item.handledAt as HandledAt)) continue;
-    if (!APPLIES.includes(item.appliesTo as AdminDocument["appliesTo"])) continue;
     seen.add(id);
     out.push({
       id,
       title,
       group: item.group as GroupKey,
       handledAt: item.handledAt as HandledAt,
-      appliesTo: item.appliesTo as AdminDocument["appliesTo"],
+      // Data dari build lama (satu status) tidak punya appliesTo: anggap untuk keduanya.
+      appliesTo: APPLIES.includes(item.appliesTo as AdminDocument["appliesTo"])
+        ? (item.appliesTo as AdminDocument["appliesTo"])
+        : "both",
       isCustom: true,
     });
   }
@@ -81,6 +83,11 @@ export function loadState(): PersistedState | null {
     if (isRecord(data.statuses)) {
       for (const doc of docs) {
         const saved = data.statuses[doc.id];
+        // Format satu status (build lama): berlaku untuk kedua pihak.
+        if (typeof saved === "string" && STATUSES.includes(saved as Status)) {
+          statuses[doc.id] = { cpp: saved as Status, cpw: saved as Status };
+          continue;
+        }
         if (!isRecord(saved)) continue;
         for (const party of ["cpp", "cpw"] as Party[]) {
           const s = saved[party];

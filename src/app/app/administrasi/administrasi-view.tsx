@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import {
@@ -18,16 +19,16 @@ import {
   HANDLED_OPTIONS,
   INITIAL_MILESTONES,
   MOCK_CONTEXT,
-  PARTY_FULL,
-  PARTY_LABEL,
   STATUS_LABEL,
-  appliesToParty,
+  VIEWS,
+  VIEW_LABEL,
+  applyStatus,
   cellStatus,
   computeProgress,
   daysBetween,
   deadlineLabel,
   initialStatuses,
-  itemStatus,
+  viewStatus,
   type AdminDocument,
   type AdminProfile,
   type ConditionKey,
@@ -41,11 +42,11 @@ import {
   type Progress,
   type Status,
   type StatusMap,
+  type View,
 } from "@/lib/administrasi/data";
 import { clearState, loadState, saveState } from "@/lib/administrasi/storage";
 
 const ME = MOCK_CONTEXT.me;
-const PARTNER: Party = ME === "cpw" ? "cpp" : "cpw";
 
 const STATUS_ICON: Record<Status, string> = {
   belum: "○",
@@ -65,8 +66,15 @@ const STATUS_STYLE: Record<Status, string> = {
 const FIELD =
   "min-h-11 w-full rounded-xl border border-[var(--adm-line)] bg-[var(--adm-bg)] px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[var(--adm-accent)]";
 
+const ROW_GRID = "lg:grid-cols-[minmax(0,1fr)_110px_220px]";
+
+const VIEW_HINT: Record<View, string> = {
+  all: "Gabungan Calon Pengantin Pria dan Wanita",
+  cpp: "Hanya dokumen Calon Pengantin Pria",
+  cpw: "Hanya dokumen Calon Pengantin Wanita",
+};
+
 type StatusFilter = "all" | "belum" | "proses" | "selesai";
-type PartyFilter = "all" | "me" | "partner";
 
 function todayISO(): string {
   const d = new Date();
@@ -118,8 +126,8 @@ function AdministrasiContent() {
   const [milestones, setMilestones] = useState<Milestone[]>(
     () => saved?.milestones ?? INITIAL_MILESTONES,
   );
+  const [view, setView] = useState<View>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [partyFilter, setPartyFilter] = useState<PartyFilter>("all");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -149,43 +157,39 @@ function AdministrasiContent() {
     setDetailId(null);
   }
 
-  const total = useMemo(
-    () => computeProgress(docs, statuses, profile),
+  // Progress tiap tampilan (untuk label tab) dan untuk tampilan yang aktif.
+  const progressByView = useMemo(
+    () =>
+      Object.fromEntries(
+        VIEWS.map((v) => [v, computeProgress(docs, statuses, profile, v)]),
+      ) as Record<View, Progress>,
     [docs, statuses, profile],
   );
-  const byParty = useMemo(
-    () => ({
-      cpp: computeProgress(docs, statuses, profile, "cpp"),
-      cpw: computeProgress(docs, statuses, profile, "cpw"),
-    }),
-    [docs, statuses, profile],
-  );
+  const progress = progressByView[view];
+  const overall = progressByView.all;
 
-  const remainingDocs = docs.filter((d) => {
-    const s = itemStatus(d, statuses, profile);
-    return s !== "selesai" && s !== "na";
+  /** Status dokumen pada tampilan aktif. */
+  const statusOf = (d: AdminDocument) => viewStatus(d, statuses, profile, view);
+
+  // "Siap daftar KUA" selalu memakai gabungan keduanya, apa pun tab yang aktif.
+  const remainingOverall = docs.filter((d) => {
+    const s = viewStatus(d, statuses, profile, "all");
+    return s !== null && s !== "selesai" && s !== "na";
   });
-  const ready = total.total > 0 && total.done === total.total;
+  const ready = overall.total > 0 && overall.done === overall.total;
 
-  function setCell(docId: string, party: Party, status: Status) {
-    setStatuses((prev) => ({
-      ...prev,
-      [docId]: { ...(prev[docId] ?? { cpp: "belum", cpw: "belum" }), [party]: status },
-    }));
+  function setStatus(doc: AdminDocument, status: Status) {
+    setStatuses((prev) => applyStatus(doc, prev, view, status));
     setOpenMenu(null);
   }
 
   function markGroupDone(group: GroupKey) {
     setStatuses((prev) => {
-      const next = { ...prev };
+      let next = prev;
       for (const doc of docs) {
         if (doc.group !== group) continue;
-        const cell = { ...(next[doc.id] ?? { cpp: "belum", cpw: "belum" }) };
-        for (const party of ["cpp", "cpw"] as Party[]) {
-          const s = cellStatus(doc, party, prev, profile);
-          if (s !== null && s !== "na") cell[party] = "selesai";
-        }
-        next[doc.id] = cell;
+        const s = viewStatus(doc, prev, profile, view);
+        if (s !== null && s !== "na") next = applyStatus(doc, next, view, "selesai");
       }
       return next;
     });
@@ -195,7 +199,9 @@ function AdministrasiContent() {
     setMeta((prev) => ({ ...prev, [id]: { ...(prev[id] ?? EMPTY_META), ...patch } }));
   }
 
-  function addDoc(input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">) {
+  function addDoc(
+    input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">,
+  ) {
     const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     setCustomDocs((prev) => [...prev, { ...input, id, isCustom: true }]);
     setStatuses((prev) => ({ ...prev, [id]: { cpp: "belum", cpw: "belum" } }));
@@ -228,7 +234,7 @@ function AdministrasiContent() {
       status === "selesai" &&
       !ready &&
       !window.confirm(
-        `Masih ada ${remainingDocs.length} dokumen yang belum selesai. Tetap tandai selesai?`,
+        `Masih ada ${remainingOverall.length} dokumen yang belum selesai. Tetap tandai selesai?`,
       )
     ) {
       return;
@@ -243,15 +249,12 @@ function AdministrasiContent() {
   }
 
   // ---- filter -----------------------------------------------------------
-  const filterParty: Party | undefined =
-    partyFilter === "me" ? ME : partyFilter === "partner" ? PARTNER : undefined;
   const q = query.trim().toLowerCase();
 
   function isVisible(doc: AdminDocument): boolean {
-    if (filterParty && !appliesToParty(doc, filterParty)) return false;
-    if (statusFilter !== "all") {
-      if (itemStatus(doc, statuses, profile, filterParty) !== statusFilter) return false;
-    }
+    const s = statusOf(doc);
+    if (s === null) return false; // dokumen tidak berlaku untuk pihak di tab ini
+    if (statusFilter !== "all" && s !== statusFilter) return false;
     if (q) {
       const hay = `${doc.title} ${doc.formCode ?? ""} ${doc.handledAt}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -261,16 +264,19 @@ function AdministrasiContent() {
 
   const visibleCount = docs.filter(isVisible).length;
 
-  // ---- langkah berikutnya: terlambat dulu, lalu berproses, lalu belum ----
+  // ---- langkah berikutnya (mengikuti tab): terlambat dulu, lalu berproses ----
   function isOverdue(doc: AdminDocument): boolean {
     const dl = meta[doc.id]?.deadline;
     return !!dl && daysBetween(today, dl) < 0;
   }
-  const nextUp = [...remainingDocs]
+  const remainingInView = docs.filter((d) => {
+    const s = statusOf(d);
+    return s !== null && s !== "selesai" && s !== "na";
+  });
+  const nextUp = [...remainingInView]
     .sort((a, b) => {
       const rank = (d: AdminDocument) =>
-        (isOverdue(d) ? 0 : 2) +
-        (itemStatus(d, statuses, profile) === "proses" ? 0 : 1);
+        (isOverdue(d) ? 0 : 2) + (statusOf(d) === "proses" ? 0 : 1);
       return rank(a) - rank(b);
     })
     .slice(0, 2);
@@ -286,276 +292,278 @@ function AdministrasiContent() {
             Administrasi
           </h1>
           <p className="mt-1 max-w-2xl text-[var(--adm-ink-soft)]">
-            Pantau dokumen nikah {PARTY_FULL.cpp} dan {PARTY_FULL.cpw} dari RT/RW
-            sampai KUA. Ketuk kotak untuk menandai selesai, ketuk nama dokumen
-            untuk detail.
+            Pantau dokumen nikah dari RT/RW sampai KUA. Pilih tampilan{" "}
+            <strong>Semua</strong> untuk gabungan, atau lihat per calon pengantin.
+            Ketuk kotak untuk menandai selesai, ketuk nama dokumen untuk detail.
           </p>
         </header>
 
-        {/* Ringkasan */}
-        <section
-          aria-label="Ringkasan progress"
-          className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+        <ViewTabs view={view} onChange={setView} progressByView={progressByView} />
+
+        <div
+          role="tabpanel"
+          id="adm-panel"
+          aria-labelledby={`adm-tab-${view}`}
+          className="space-y-6"
         >
-          <div className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5 sm:p-6">
-            <div className="flex flex-col items-center gap-5 sm:flex-row">
-              <ProgressRing done={total.done} total={total.total} />
-              <div className="w-full space-y-4">
-                <PartyBar party="cpp" progress={byParty.cpp} isMe={ME === "cpp"} />
-                <PartyBar party="cpw" progress={byParty.cpw} isMe={ME === "cpw"} />
-              </div>
-            </div>
-            <ul className="mt-5 flex flex-wrap gap-2 text-sm">
-              <Chip label="Selesai" value={total.done} status="selesai" />
-              <Chip label="Berproses" value={total.proses} status="proses" />
-              <Chip label="Belum" value={total.belum} status="belum" />
-              <Chip label="Tidak berlaku" value={total.na} status="na" />
-            </ul>
-          </div>
-
-          <div className="space-y-4">
-            <div
-              className={`rounded-3xl p-5 sm:p-6 ${ready ? "adm-pop" : ""} ${
-                ready ? "bg-[var(--adm-sage)]" : "bg-[var(--adm-blush)]"
-              }`}
-              role="status"
-            >
-              <p className="text-sm font-medium opacity-80">Siap daftar KUA</p>
-              <p className="mt-1 text-xl font-semibold">
-                {ready
-                  ? "Siap daftar! 🎉"
-                  : `Belum siap — ${remainingDocs.length} dokumen lagi`}
-              </p>
-              <p className="mt-1 text-sm opacity-80">
-                {ready
-                  ? "Semua dokumen sudah beres. Saatnya daftar ke KUA."
-                  : "Kartu ini berubah saat semua dokumen wajib selesai."}
-              </p>
-            </div>
-
-            {nextUp.length > 0 && (
-              <div className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5">
-                <p className="text-sm font-medium text-[var(--adm-ink-soft)]">
-                  Langkah berikutnya
-                </p>
-                <ul className="mt-2 space-y-2">
-                  {nextUp.map((d) => (
-                    <li key={d.id} className="flex items-start gap-2">
-                      <span aria-hidden className="mt-0.5">
-                        {STATUS_ICON[itemStatus(d, statuses, profile)]}
-                      </span>
-                      <span className="min-w-0 text-sm">
-                        <button
-                          type="button"
-                          onClick={() => setDetailId(d.id)}
-                          className="text-left underline-offset-2 hover:underline"
-                        >
-                          {d.title}
-                        </button>{" "}
-                        <HandledBadge value={d.handledAt} code={d.formCode} />
-                        {isOverdue(d) && (
-                          <span className="ml-1 font-medium text-[var(--adm-accent)]">
-                            · {deadlineLabel(daysBetween(today, meta[d.id].deadline))}
-                          </span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Profil administrasi */}
-        <details className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5">
-          <summary className="cursor-pointer select-none font-medium">
-            Profil administrasi{" "}
-            <span className="text-sm font-normal text-[var(--adm-ink-soft)]">
-              — atur dokumen yang berlaku untuk kalian
-            </span>
-          </summary>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {CONDITIONS.map((c) => (
-              <li
-                key={c.key}
-                className="flex items-start justify-between gap-3 rounded-2xl bg-[var(--adm-bg)] p-4"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{c.question}</p>
-                  <p className="text-sm text-[var(--adm-ink-soft)]">{c.affects}</p>
+          {/* Ringkasan */}
+          <section
+            aria-label="Ringkasan progress"
+            className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+          >
+            <div className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5 sm:p-6">
+              <div className="flex flex-col items-center gap-5 sm:flex-row">
+                <ProgressRing done={progress.done} total={progress.total} />
+                <div className="w-full">
+                  <p className="text-sm font-medium text-[var(--adm-ink-soft)]">
+                    {VIEW_HINT[view]}
+                  </p>
+                  <p className="text-lg font-semibold">
+                    {progress.done} dari {progress.total} dokumen selesai
+                  </p>
+                  <p className="mb-3 text-sm text-[var(--adm-ink-soft)]">
+                    {progress.total - progress.done === 0
+                      ? "Semua beres."
+                      : `${progress.total - progress.done} lagi untuk diselesaikan.`}
+                  </p>
+                  <ProgressBar progress={progress} label={VIEW_LABEL[view]} />
                 </div>
-                <Switch
-                  checked={profile[c.key]}
-                  label={c.question}
-                  onChange={(v) =>
-                    setProfile((p) => ({ ...p, [c.key as ConditionKey]: v }))
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </details>
+              </div>
+              <ul className="mt-5 flex flex-wrap gap-2 text-sm">
+                <Chip label="Selesai" value={progress.done} status="selesai" />
+                <Chip label="Berproses" value={progress.proses} status="proses" />
+                <Chip label="Belum" value={progress.belum} status="belum" />
+                <Chip label="Tidak berlaku" value={progress.na} status="na" />
+              </ul>
+            </div>
 
-        {/* Toolbar */}
-        <section aria-label="Filter" className="space-y-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-4">
+              <div
+                className={`rounded-3xl p-5 sm:p-6 ${ready ? "adm-pop" : ""} ${
+                  ready ? "bg-[var(--adm-sage)]" : "bg-[var(--adm-blush)]"
+                }`}
+                role="status"
+              >
+                <p className="text-sm font-medium opacity-80">Siap daftar KUA</p>
+                <p className="mt-1 text-xl font-semibold">
+                  {ready
+                    ? "Siap daftar! 🎉"
+                    : `Belum siap — ${remainingOverall.length} dokumen lagi`}
+                </p>
+                <p className="mt-1 text-sm opacity-80">
+                  {ready
+                    ? "Semua dokumen sudah beres. Saatnya daftar ke KUA."
+                    : "Dihitung dari gabungan kedua calon pengantin, apa pun tab yang dibuka."}
+                </p>
+              </div>
+
+              {nextUp.length > 0 && (
+                <div className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5">
+                  <p className="text-sm font-medium text-[var(--adm-ink-soft)]">
+                    Langkah berikutnya
+                  </p>
+                  <ul className="mt-2 space-y-2">
+                    {nextUp.map((d) => (
+                      <li key={d.id} className="flex items-start gap-2">
+                        <span aria-hidden className="mt-0.5">
+                          {STATUS_ICON[statusOf(d) ?? "belum"]}
+                        </span>
+                        <span className="min-w-0 text-sm">
+                          <button
+                            type="button"
+                            onClick={() => setDetailId(d.id)}
+                            className="text-left underline-offset-2 hover:underline"
+                          >
+                            {d.title}
+                          </button>{" "}
+                          <HandledBadge value={d.handledAt} code={d.formCode} />
+                          {isOverdue(d) && (
+                            <span className="ml-1 font-medium text-[var(--adm-accent)]">
+                              · {deadlineLabel(daysBetween(today, meta[d.id].deadline))}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Profil administrasi */}
+          <details className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5">
+            <summary className="cursor-pointer select-none font-medium">
+              Profil administrasi{" "}
+              <span className="text-sm font-normal text-[var(--adm-ink-soft)]">
+                — atur dokumen yang berlaku untuk kalian
+              </span>
+            </summary>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {CONDITIONS.map((c) => (
+                <li
+                  key={c.key}
+                  className="flex items-start justify-between gap-3 rounded-2xl bg-[var(--adm-bg)] p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{c.question}</p>
+                    <p className="text-sm text-[var(--adm-ink-soft)]">{c.affects}</p>
+                  </div>
+                  <Switch
+                    checked={profile[c.key]}
+                    label={c.question}
+                    onChange={(v) =>
+                      setProfile((p) => ({ ...p, [c.key as ConditionKey]: v }))
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          </details>
+
+          {/* Toolbar */}
+          <section aria-label="Filter" className="space-y-3">
             <Segmented
               label="Filter status"
               value={statusFilter}
               onChange={(v) => setStatusFilter(v as StatusFilter)}
               options={[
-                ["all", "Semua"],
+                ["all", "Semua status"],
                 ["belum", "Belum"],
                 ["proses", "Berproses"],
                 ["selesai", "Selesai"],
               ]}
             />
-            <Segmented
-              label="Filter pihak"
-              value={partyFilter}
-              onChange={(v) => setPartyFilter(v as PartyFilter)}
-              options={[
-                ["all", "Semua"],
-                ["me", `Punya saya (${PARTY_LABEL[ME]})`],
-                ["partner", `Pasangan (${PARTY_LABEL[PARTNER]})`],
-              ]}
-            />
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari dokumen, mis. KTP atau N1"
-              aria-label="Cari dokumen"
-              className={`${FIELD} sm:flex-1`}
-            />
-            <button
-              type="button"
-              onClick={() => setNewOpen(true)}
-              className="min-h-11 rounded-xl bg-[var(--adm-ink)] px-5 text-sm font-medium text-[var(--adm-bg)]"
-            >
-              + Tambah dokumen
-            </button>
-          </div>
-        </section>
-
-        {/* Daftar dokumen */}
-        <section aria-label="Daftar dokumen" className="space-y-4">
-          {visibleCount === 0 && (
-            <div className="rounded-3xl border border-dashed border-[var(--adm-line)] p-8 text-center text-[var(--adm-ink-soft)]">
-              {statusFilter === "belum" || statusFilter === "proses"
-                ? "Tidak ada dokumen di filter ini. Semua sudah selesai 🎉"
-                : "Tidak ada dokumen yang cocok dengan filter."}
-            </div>
-          )}
-
-          {GROUPS.map((group) => {
-            const groupDocs = docs.filter((d) => d.group === group.key && isVisible(d));
-            if (groupDocs.length === 0) return null;
-            const gp = groupProgress(docs, group.key, statuses, profile);
-            const isCollapsed = collapsed[group.key] ?? false;
-            return (
-              <div
-                key={group.key}
-                className="overflow-hidden rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)]"
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Cari dokumen, mis. KTP atau N1"
+                aria-label="Cari dokumen"
+                className={`${FIELD} sm:flex-1`}
+              />
+              <button
+                type="button"
+                onClick={() => setNewOpen(true)}
+                className="min-h-11 rounded-xl bg-[var(--adm-ink)] px-5 text-sm font-medium text-[var(--adm-bg)]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--adm-lilac)] px-4 py-3 sm:px-5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCollapsed((c) => ({ ...c, [group.key]: !isCollapsed }))
-                    }
-                    aria-expanded={!isCollapsed}
-                    className="flex min-h-11 items-center gap-2 text-left"
-                  >
-                    <span aria-hidden>{isCollapsed ? "▸" : "▾"}</span>
-                    <span>
-                      <span className="block font-semibold">{group.title}</span>
-                      <span className="block text-xs text-[var(--adm-ink-soft)]">
-                        {group.hint} · {gp.done}/{gp.total} selesai
-                      </span>
-                    </span>
-                  </button>
-                  {gp.total > gp.done && (
+                + Tambah dokumen
+              </button>
+            </div>
+          </section>
+
+          {/* Daftar dokumen */}
+          <section aria-label="Daftar dokumen" className="space-y-4">
+            {visibleCount === 0 && (
+              <div className="rounded-3xl border border-dashed border-[var(--adm-line)] p-8 text-center text-[var(--adm-ink-soft)]">
+                {statusFilter === "belum" || statusFilter === "proses"
+                  ? "Tidak ada dokumen di filter ini. Semua sudah selesai 🎉"
+                  : "Tidak ada dokumen yang cocok dengan filter."}
+              </div>
+            )}
+
+            {GROUPS.map((group) => {
+              const groupDocs = docs.filter((d) => d.group === group.key && isVisible(d));
+              if (groupDocs.length === 0) return null;
+              const gp = groupProgress(docs, group.key, statuses, profile, view);
+              const isCollapsed = collapsed[group.key] ?? false;
+              return (
+                <div
+                  key={group.key}
+                  className="overflow-hidden rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--adm-lilac)] px-4 py-3 sm:px-5">
                     <button
                       type="button"
-                      onClick={() => markGroupDone(group.key)}
-                      className="min-h-11 rounded-full border border-[var(--adm-line)] bg-[var(--adm-surface)] px-4 text-sm font-medium"
+                      onClick={() =>
+                        setCollapsed((c) => ({ ...c, [group.key]: !isCollapsed }))
+                      }
+                      aria-expanded={!isCollapsed}
+                      className="flex min-h-11 items-center gap-2 text-left"
                     >
-                      Tandai semua selesai
+                      <span aria-hidden>{isCollapsed ? "▸" : "▾"}</span>
+                      <span>
+                        <span className="block font-semibold">{group.title}</span>
+                        <span className="block text-xs text-[var(--adm-ink-soft)]">
+                          {group.hint} · {gp.done}/{gp.total} selesai
+                        </span>
+                      </span>
                     </button>
-                  )}
-                </div>
+                    {gp.total > gp.done && (
+                      <button
+                        type="button"
+                        onClick={() => markGroupDone(group.key)}
+                        className="min-h-11 rounded-full border border-[var(--adm-line)] bg-[var(--adm-surface)] px-4 text-sm font-medium"
+                      >
+                        Tandai semua selesai
+                      </button>
+                    )}
+                  </div>
 
-                {!isCollapsed && (
-                  <>
-                    <div
-                      aria-hidden
-                      className="hidden grid-cols-[minmax(0,1fr)_110px_170px_170px] gap-3 border-b border-[var(--adm-line)] px-5 py-2 text-xs font-medium uppercase tracking-wide text-[var(--adm-ink-soft)] lg:grid"
-                    >
-                      <span>Dokumen</span>
-                      <span>Diurus di</span>
-                      <span>{PARTY_LABEL.cpp}</span>
-                      <span>{PARTY_LABEL.cpw}</span>
-                    </div>
-                    <ul className="divide-y divide-[var(--adm-line)]">
-                      {groupDocs.map((doc) => (
-                        <li
-                          key={doc.id}
-                          className="grid gap-3 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_110px_170px_170px] lg:items-center"
-                        >
-                          <div className="min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => setDetailId(doc.id)}
-                              aria-label={`Buka detail: ${doc.title}`}
-                              className="-mx-1 min-h-11 rounded-lg px-1 text-left font-medium underline-offset-2 hover:underline"
+                  {!isCollapsed && (
+                    <>
+                      <div
+                        aria-hidden
+                        className="hidden grid-cols-[minmax(0,1fr)_110px_220px] gap-3 border-b border-[var(--adm-line)] px-5 py-2 text-xs font-medium uppercase tracking-wide text-[var(--adm-ink-soft)] lg:grid"
+                      >
+                        <span>Dokumen</span>
+                        <span>Diurus di</span>
+                        <span>Status</span>
+                      </div>
+                      <ul className="divide-y divide-[var(--adm-line)]">
+                        {groupDocs.map((doc) => {
+                          const s = statusOf(doc) ?? "belum";
+                          return (
+                            <li
+                              key={doc.id}
+                              className={`grid gap-3 px-4 py-3 sm:px-5 ${ROW_GRID} lg:items-center`}
                             >
-                              {doc.title}
-                            </button>
-                            <DocMetaLine
-                              doc={doc}
-                              meta={meta[doc.id]}
-                              today={today}
-                              status={itemStatus(doc, statuses, profile)}
-                            />
-                            <p className="mt-1 lg:hidden">
-                              <HandledBadge value={doc.handledAt} code={doc.formCode} />
-                            </p>
-                          </div>
-                          <div className="hidden lg:block">
-                            <HandledBadge value={doc.handledAt} code={doc.formCode} />
-                          </div>
-                          <div className="grid grid-cols-2 gap-2 lg:contents">
-                            {(["cpp", "cpw"] as Party[]).map((party) => (
+                              <div className="min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailId(doc.id)}
+                                  aria-label={`Buka detail: ${doc.title}`}
+                                  className="-mx-1 min-h-11 rounded-lg px-1 text-left font-medium underline-offset-2 hover:underline"
+                                >
+                                  {doc.title}
+                                </button>
+                                <DocMetaLine
+                                  doc={doc}
+                                  meta={meta[doc.id]}
+                                  today={today}
+                                  status={s}
+                                />
+                                <p className="mt-1 lg:hidden">
+                                  <HandledBadge value={doc.handledAt} code={doc.formCode} />
+                                </p>
+                              </div>
+                              <div className="hidden lg:block">
+                                <HandledBadge value={doc.handledAt} code={doc.formCode} />
+                              </div>
                               <StatusCell
-                                key={party}
                                 doc={doc}
-                                party={party}
-                                status={cellStatus(doc, party, statuses, profile)}
-                                isMe={party === ME}
+                                status={s}
                                 lockedByProfile={
                                   doc.conditionKey !== undefined &&
                                   !profile[doc.conditionKey]
                                 }
-                                menuId={`${doc.id}:${party}`}
+                                menuId={doc.id}
                                 openMenu={openMenu}
                                 setOpenMenu={setOpenMenu}
-                                onSet={(s) => setCell(doc.id, party, s)}
+                                onSet={(next) => setStatus(doc, next)}
                               />
-                            ))}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </section>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        </div>
 
         {/* Milestone */}
         <section aria-label="Pendaftaran KUA" className="space-y-3">
@@ -641,12 +649,13 @@ function AdministrasiContent() {
         <DetailPanel
           key={detailDoc.id}
           doc={detailDoc}
+          view={view}
           statuses={statuses}
           profile={profile}
           meta={meta[detailDoc.id] ?? EMPTY_META}
           today={today}
           onClose={() => setDetailId(null)}
-          onSetCell={(party, s) => setCell(detailDoc.id, party, s)}
+          onSetStatus={(s) => setStatus(detailDoc, s)}
           onMeta={(patch) => updateMeta(detailDoc.id, patch)}
           onRename={(title) => renameDoc(detailDoc.id, title)}
           onDelete={() => {
@@ -669,19 +678,82 @@ function groupProgress(
   group: GroupKey,
   statuses: StatusMap,
   profile: AdminProfile,
+  view: View,
 ) {
   let done = 0;
   let total = 0;
   for (const doc of docs) {
     if (doc.group !== group) continue;
-    for (const party of ["cpp", "cpw"] as Party[]) {
-      const s = cellStatus(doc, party, statuses, profile);
-      if (s === null || s === "na") continue;
-      total += 1;
-      if (s === "selesai") done += 1;
-    }
+    const s = viewStatus(doc, statuses, profile, view);
+    if (s === null || s === "na") continue;
+    total += 1;
+    if (s === "selesai") done += 1;
   }
   return { done, total };
+}
+
+/** Tiga tampilan: Semua (gabungan) · Calon Pengantin Pria · Calon Pengantin Wanita. */
+function ViewTabs({
+  view,
+  onChange,
+  progressByView,
+}: {
+  view: View;
+  onChange: (v: View) => void;
+  progressByView: Record<View, Progress>;
+}) {
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const i = VIEWS.indexOf(view);
+    let next: View | null = null;
+    if (e.key === "ArrowRight") next = VIEWS[(i + 1) % VIEWS.length];
+    else if (e.key === "ArrowLeft") next = VIEWS[(i - 1 + VIEWS.length) % VIEWS.length];
+    else if (e.key === "Home") next = VIEWS[0];
+    else if (e.key === "End") next = VIEWS[VIEWS.length - 1];
+    if (next === null) return;
+    e.preventDefault();
+    onChange(next);
+    document.getElementById(`adm-tab-${next}`)?.focus();
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Tampilan dokumen"
+      onKeyDown={onKeyDown}
+      className="grid gap-2 rounded-3xl bg-[var(--adm-surface)] p-1.5 ring-1 ring-[var(--adm-line)] sm:grid-cols-3"
+    >
+      {VIEWS.map((v) => {
+        const active = v === view;
+        const p = progressByView[v];
+        return (
+          <button
+            key={v}
+            id={`adm-tab-${v}`}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-controls="adm-panel"
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(v)}
+            className={`flex min-h-14 flex-col items-start justify-center rounded-2xl px-4 py-2 text-left transition-colors ${
+              active
+                ? "bg-[var(--adm-ink)] text-[var(--adm-bg)]"
+                : "text-[var(--adm-ink)] hover:bg-[var(--adm-bg)]"
+            }`}
+          >
+            <span className="text-sm font-semibold uppercase tracking-wide">
+              {VIEW_LABEL[v]}
+              {v === ME && <span className="ml-1 font-normal normal-case opacity-70">· kamu</span>}
+            </span>
+            <span className={`text-xs ${active ? "opacity-80" : "text-[var(--adm-ink-soft)]"}`}>
+              {p.done}/{p.total} selesai
+              {v === "all" && " · gabungan keduanya"}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 function DocMetaLine({
@@ -736,7 +808,7 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
     <div
       className="relative h-36 w-36 shrink-0"
       role="img"
-      aria-label={`${done} dari ${total} centang selesai`}
+      aria-label={`${done} dari ${total} dokumen selesai`}
     >
       <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90">
         <circle cx="64" cy="64" r={r} fill="none" strokeWidth="12" stroke="var(--adm-line)" />
@@ -763,43 +835,21 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
   );
 }
 
-function PartyBar({
-  party,
-  progress,
-  isMe,
-}: {
-  party: Party;
-  progress: Progress;
-  isMe: boolean;
-}) {
+function ProgressBar({ progress, label }: { progress: Progress; label: string }) {
   const pct = progress.total === 0 ? 0 : (progress.done / progress.total) * 100;
   return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between text-sm">
-        <span className="font-medium">
-          {PARTY_LABEL[party]}{" "}
-          <span className="font-normal text-[var(--adm-ink-soft)]">
-            {PARTY_FULL[party]}
-            {isMe ? " (kamu)" : ""}
-          </span>
-        </span>
-        <span className="text-[var(--adm-ink-soft)]">
-          {progress.done}/{progress.total}
-        </span>
-      </div>
+    <div
+      role="progressbar"
+      aria-label={`Progress ${label}`}
+      aria-valuemin={0}
+      aria-valuemax={progress.total}
+      aria-valuenow={progress.done}
+      className="h-2.5 overflow-hidden rounded-full bg-[var(--adm-line)]"
+    >
       <div
-        role="progressbar"
-        aria-label={`Progress ${PARTY_LABEL[party]}`}
-        aria-valuemin={0}
-        aria-valuemax={progress.total}
-        aria-valuenow={progress.done}
-        className="h-2.5 overflow-hidden rounded-full bg-[var(--adm-line)]"
-      >
-        <div
-          className="h-full rounded-full bg-[var(--adm-sage-strong)]"
-          style={{ width: `${pct}%`, transition: "width 0.4s ease" }}
-        />
-      </div>
+        className="h-full rounded-full bg-[var(--adm-sage-strong)]"
+        style={{ width: `${pct}%`, transition: "width 0.4s ease" }}
+      />
     </div>
   );
 }
@@ -878,7 +928,7 @@ function Segmented({
     <div
       role="group"
       aria-label={label}
-      className="flex flex-wrap gap-1 rounded-2xl bg-[var(--adm-surface)] p-1 ring-1 ring-[var(--adm-line)]"
+      className="inline-flex flex-wrap gap-1 rounded-2xl bg-[var(--adm-surface)] p-1 ring-1 ring-[var(--adm-line)]"
     >
       {options.map(([v, text]) => (
         <button
@@ -901,9 +951,7 @@ function Segmented({
 
 function StatusCell({
   doc,
-  party,
   status,
-  isMe,
   lockedByProfile,
   menuId,
   openMenu,
@@ -911,9 +959,7 @@ function StatusCell({
   onSet,
 }: {
   doc: AdminDocument;
-  party: Party;
-  status: Status | null;
-  isMe: boolean;
+  status: Status;
   /** Item kondisional yang dimatikan lewat Profil Administrasi. */
   lockedByProfile: boolean;
   menuId: string;
@@ -921,20 +967,7 @@ function StatusCell({
   setOpenMenu: (id: string | null) => void;
   onSet: (s: Status) => void;
 }) {
-  if (status === null) {
-    return (
-      <div
-        className="flex min-h-11 items-center justify-center rounded-xl text-[var(--adm-ink-soft)]"
-        aria-label={`${PARTY_LABEL[party]}: tidak berlaku untuk dokumen ini`}
-      >
-        <span aria-hidden>—</span>
-        <span className="ml-2 text-xs lg:sr-only">{PARTY_LABEL[party]}</span>
-      </div>
-    );
-  }
-
   const open = openMenu === menuId;
-  const accent = isMe ? "ring-2 ring-[var(--adm-accent)]/60" : "";
 
   if (lockedByProfile) {
     return (
@@ -943,7 +976,6 @@ function StatusCell({
         title="Atur di Profil administrasi"
       >
         <span aria-hidden>{STATUS_ICON.na}</span>
-        <span className="font-medium">{PARTY_LABEL[party]}</span>
         <span className="text-xs">Tidak berlaku</span>
       </div>
     );
@@ -956,11 +988,11 @@ function StatusCell({
         if (e.key === "Escape") setOpenMenu(null);
       }}
     >
-      <div className={`flex rounded-xl ${accent}`}>
+      <div className="flex rounded-xl">
         <button
           type="button"
           onClick={() => onSet(status === "selesai" ? "belum" : "selesai")}
-          aria-label={`${PARTY_LABEL[party]}, ${STATUS_LABEL[status]}: ${doc.title}. Ketuk untuk ${
+          aria-label={`${STATUS_LABEL[status]}: ${doc.title}. Ketuk untuk ${
             status === "selesai" ? "batalkan" : "tandai selesai"
           }`}
           className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-l-xl px-3 text-left text-sm ${STATUS_STYLE[status]}`}
@@ -968,15 +1000,14 @@ function StatusCell({
           <span aria-hidden className="w-4 text-center">
             {STATUS_ICON[status]}
           </span>
-          <span className="font-medium">{PARTY_LABEL[party]}</span>
-          <span className="truncate text-xs">{STATUS_LABEL[status]}</span>
+          <span className="truncate font-medium">{STATUS_LABEL[status]}</span>
         </button>
         <button
           type="button"
           onClick={() => setOpenMenu(open ? null : menuId)}
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label={`Ubah status ${PARTY_LABEL[party]}: ${doc.title}`}
+          aria-label={`Ubah status: ${doc.title}`}
           className={`min-h-11 w-9 rounded-r-xl border-l border-[var(--adm-line)] ${STATUS_STYLE[status]}`}
         >
           <span aria-hidden>▾</span>
@@ -1095,29 +1126,37 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function DetailPanel({
   doc,
+  view,
   statuses,
   profile,
   meta,
   today,
   onClose,
-  onSetCell,
+  onSetStatus,
   onMeta,
   onRename,
   onDelete,
 }: {
   doc: AdminDocument;
+  view: View;
   statuses: StatusMap;
   profile: AdminProfile;
   meta: DocMeta;
   today: string;
   onClose: () => void;
-  onSetCell: (party: Party, s: Status) => void;
+  onSetStatus: (s: Status) => void;
   onMeta: (patch: Partial<DocMeta>) => void;
   onRename: (title: string) => void;
   onDelete: () => void;
 }) {
   const days = meta.deadline ? daysBetween(today, meta.deadline) : null;
-  const status = itemStatus(doc, statuses, profile);
+  const status = viewStatus(doc, statuses, profile, view) ?? "belum";
+  const locked = doc.conditionKey !== undefined && !profile[doc.conditionKey];
+
+  // Rincian per pihak, hanya ditampilkan di tampilan "Semua" sebagai penjelasan status gabungan.
+  const breakdown = (["cpp", "cpw"] as Party[])
+    .map((party) => ({ party, s: cellStatus(doc, party, statuses, profile) }))
+    .filter((x): x is { party: Party; s: Status } => x.s !== null);
 
   return (
     <Sheet label={`Detail dokumen: ${doc.title}`} onClose={onClose}>
@@ -1143,9 +1182,11 @@ function DetailPanel({
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <HandledBadge value={doc.handledAt} code={doc.formCode} />
-        <span className="rounded-full bg-[var(--adm-butter)] px-2.5 py-0.5 text-xs font-medium">
-          {APPLIES_LABEL[doc.appliesTo]}
-        </span>
+        {doc.appliesTo !== "both" && (
+          <span className="rounded-full bg-[var(--adm-butter)] px-2.5 py-0.5 text-xs font-medium">
+            {APPLIES_LABEL[doc.appliesTo]}
+          </span>
+        )}
         {doc.isCustom && (
           <span className="rounded-full bg-[var(--adm-blush)] px-2.5 py-0.5 text-xs font-medium">
             Tambahan
@@ -1157,44 +1198,38 @@ function DetailPanel({
       </div>
 
       <div className="space-y-4">
-        <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="mb-2 text-sm font-medium text-[var(--adm-ink-soft)]">
-            Status
-          </legend>
-          {(["cpp", "cpw"] as Party[]).map((party) => {
-            const s = cellStatus(doc, party, statuses, profile);
-            if (s === null) {
-              return (
-                <p key={party} className="text-sm text-[var(--adm-ink-soft)]">
-                  <strong>{PARTY_LABEL[party]}:</strong> tidak berlaku untuk dokumen ini.
-                </p>
-              );
-            }
-            if (doc.conditionKey && !profile[doc.conditionKey]) {
-              return (
-                <p key={party} className="text-sm text-[var(--adm-ink-soft)]">
-                  <strong>{PARTY_LABEL[party]}:</strong> tidak berlaku. Aktifkan di
-                  Profil administrasi.
-                </p>
-              );
-            }
-            return (
-              <Field key={party} label={`${PARTY_LABEL[party]}${party === ME ? " (kamu)" : ""}`}>
-                <select
-                  value={s}
-                  onChange={(e) => onSetCell(party, e.target.value as Status)}
-                  className={FIELD}
-                >
-                  {(["belum", "proses", "selesai", "na"] as Status[]).map((opt) => (
-                    <option key={opt} value={opt}>
-                      {STATUS_LABEL[opt]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            );
-          })}
-        </fieldset>
+        {locked ? (
+          <p className="rounded-xl bg-[var(--adm-bg)] p-3 text-sm text-[var(--adm-ink-soft)]">
+            Dokumen ini tidak berlaku untuk kalian. Aktifkan di{" "}
+            <strong>Profil administrasi</strong> jika ternyata dibutuhkan.
+          </p>
+        ) : (
+          <Field label={view === "all" ? "Status (gabungan)" : `Status — ${VIEW_LABEL[view]}`}>
+            <select
+              value={status}
+              onChange={(e) => onSetStatus(e.target.value as Status)}
+              className={FIELD}
+            >
+              {(["belum", "proses", "selesai", "na"] as Status[]).map((opt) => (
+                <option key={opt} value={opt}>
+                  {STATUS_LABEL[opt]}
+                </option>
+              ))}
+            </select>
+            {view === "all" && (
+              <span className="mt-1 block text-xs text-[var(--adm-ink-soft)]">
+                Mengubah status di tampilan Semua mengubah keduanya sekaligus.
+                {breakdown.length > 1 && (
+                  <>
+                    {" "}
+                    Saat ini: {VIEW_LABEL.cpp} {STATUS_LABEL[breakdown[0].s]} ·{" "}
+                    {VIEW_LABEL.cpw} {STATUS_LABEL[breakdown[1].s]}.
+                  </>
+                )}
+              </span>
+            )}
+          </Field>
+        )}
 
         <Field label="Tenggat">
           <input
@@ -1331,7 +1366,7 @@ function NewDocDialog({
             ))}
           </select>
         </Field>
-        <Field label="Berlaku untuk">
+        <Field label="Muncul di tampilan">
           <select
             value={appliesTo}
             onChange={(e) => setAppliesTo(e.target.value as AdminDocument["appliesTo"])}

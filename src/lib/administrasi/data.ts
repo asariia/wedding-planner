@@ -59,9 +59,9 @@ export const GROUP_KEYS: GroupKey[] = [
 ];
 
 export const APPLIES_LABEL: Record<AdminDocument["appliesTo"], string> = {
-  both: "CPP & CPW",
-  cpp: "Hanya CPP",
-  cpw: "Hanya CPW",
+  both: "Semua (kedua calon pengantin)",
+  cpp: "Calon Pengantin Pria saja",
+  cpw: "Calon Pengantin Wanita saja",
 };
 
 /** Selisih hari (b − a) antara dua tanggal yyyy-mm-dd, tanpa pengaruh zona waktu. */
@@ -223,28 +223,76 @@ export type Progress = {
   na: number;
 };
 
-/** Hitung progress sel (item × pihak). "Berproses" dihitung 0. */
+// ---- Tampilan: Semua / Calon Pengantin Pria / Calon Pengantin Wanita ----
+//
+// Status disimpan per pihak (cpp & cpw), tetapi di layar setiap dokumen hanya
+// menampilkan SATU status, sesuai tampilan yang dipilih:
+//  - "cpp" / "cpw": status pihak itu saja
+//  - "all": gabungan keduanya (semua selesai → selesai; ada yang jalan → proses)
+
+export type View = "all" | Party;
+
+export const VIEW_LABEL: Record<View, string> = {
+  all: "Semua",
+  cpp: "Calon Pengantin Pria",
+  cpw: "Calon Pengantin Wanita",
+};
+
+export const VIEWS: View[] = ["all", "cpp", "cpw"];
+
+const viewParty = (view: View): Party | undefined => (view === "all" ? undefined : view);
+
+/** Status satu dokumen pada tampilan tertentu. null = dokumen tidak berlaku untuk pihak itu. */
+export function viewStatus(
+  doc: AdminDocument,
+  statuses: StatusMap,
+  profile: AdminProfile,
+  view: View,
+): Status | null {
+  const party = viewParty(view);
+  if (party && !appliesToParty(doc, party)) return null;
+  return itemStatus(doc, statuses, profile, party);
+}
+
+/**
+ * Ubah status satu dokumen dari tampilan tertentu. Tampilan "Semua" mengubah
+ * kedua pihak sekaligus; tampilan pihak hanya mengubah pihak itu.
+ * Pihak yang tidak berlaku untuk dokumen tidak disentuh.
+ */
+export function applyStatus(
+  doc: AdminDocument,
+  statuses: StatusMap,
+  view: View,
+  status: Status,
+): StatusMap {
+  const targets: Party[] = view === "all" ? ["cpp", "cpw"] : [view];
+  const current = statuses[doc.id] ?? { cpp: "belum", cpw: "belum" };
+  const next = { ...current };
+  for (const party of targets) {
+    if (appliesToParty(doc, party)) next[party] = status;
+  }
+  return { ...statuses, [doc.id]: next };
+}
+
+/** Hitung progress per dokumen pada tampilan tertentu. "Berproses" dihitung 0. */
 export function computeProgress(
   docs: AdminDocument[],
   statuses: StatusMap,
   profile: AdminProfile,
-  party?: Party,
+  view: View = "all",
 ): Progress {
   const p: Progress = { done: 0, total: 0, proses: 0, belum: 0, na: 0 };
-  const parties: Party[] = party ? [party] : ["cpp", "cpw"];
   for (const doc of docs) {
-    for (const who of parties) {
-      const s = cellStatus(doc, who, statuses, profile);
-      if (s === null) continue;
-      if (s === "na") {
-        p.na += 1;
-        continue;
-      }
-      p.total += 1;
-      if (s === "selesai") p.done += 1;
-      else if (s === "proses") p.proses += 1;
-      else p.belum += 1;
+    const s = viewStatus(doc, statuses, profile, view);
+    if (s === null) continue;
+    if (s === "na") {
+      p.na += 1;
+      continue;
     }
+    p.total += 1;
+    if (s === "selesai") p.done += 1;
+    else if (s === "proses") p.proses += 1;
+    else p.belum += 1;
   }
   return p;
 }
