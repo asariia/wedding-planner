@@ -1,9 +1,16 @@
 import {
   DEFAULT_PROFILE,
   DOCUMENTS,
+  EMPTY_META,
+  GROUP_KEYS,
+  HANDLED_OPTIONS,
   INITIAL_MILESTONES,
   initialStatuses,
+  type AdminDocument,
   type AdminProfile,
+  type GroupKey,
+  type HandledAt,
+  type MetaMap,
   type Milestone,
   type Party,
   type Status,
@@ -18,13 +25,45 @@ export type PersistedState = {
   statuses: StatusMap;
   profile: AdminProfile;
   milestones: Milestone[];
+  customDocs: AdminDocument[];
+  meta: MetaMap;
 };
 
 const STATUSES: Status[] = ["belum", "proses", "selesai", "na"];
 const MILESTONE_STATUSES = ["belum", "proses", "selesai"];
+const APPLIES: AdminDocument["appliesTo"][] = ["both", "cpp", "cpw"];
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
+}
+
+function str(v: unknown, max: number): string {
+  return typeof v === "string" ? v.slice(0, max) : "";
+}
+
+function loadCustomDocs(raw: unknown): AdminDocument[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>(DOCUMENTS.map((d) => d.id));
+  const out: AdminDocument[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = str(item.id, 64);
+    const title = str(item.title, 200).trim();
+    if (!id.startsWith("custom-") || !title || seen.has(id)) continue;
+    if (!GROUP_KEYS.includes(item.group as GroupKey)) continue;
+    if (!HANDLED_OPTIONS.includes(item.handledAt as HandledAt)) continue;
+    if (!APPLIES.includes(item.appliesTo as AdminDocument["appliesTo"])) continue;
+    seen.add(id);
+    out.push({
+      id,
+      title,
+      group: item.group as GroupKey,
+      handledAt: item.handledAt as HandledAt,
+      appliesTo: item.appliesTo as AdminDocument["appliesTo"],
+      isCustom: true,
+    });
+  }
+  return out;
 }
 
 /** Baca & bersihkan data tersimpan. Nilai yang rusak/tidak dikenal jatuh ke default. */
@@ -35,9 +74,12 @@ export function loadState(): PersistedState | null {
     const data: unknown = JSON.parse(raw);
     if (!isRecord(data)) return null;
 
-    const statuses = initialStatuses();
+    const customDocs = loadCustomDocs(data.customDocs);
+    const docs = [...DOCUMENTS, ...customDocs];
+
+    const statuses = initialStatuses(docs);
     if (isRecord(data.statuses)) {
-      for (const doc of DOCUMENTS) {
+      for (const doc of docs) {
         const saved = data.statuses[doc.id];
         if (!isRecord(saved)) continue;
         for (const party of ["cpp", "cpw"] as Party[]) {
@@ -46,6 +88,20 @@ export function loadState(): PersistedState | null {
             statuses[doc.id][party] = s as Status;
           }
         }
+      }
+    }
+
+    const meta: MetaMap = {};
+    if (isRecord(data.meta)) {
+      for (const doc of docs) {
+        const m = data.meta[doc.id];
+        if (!isRecord(m)) continue;
+        const deadline = str(m.deadline, 10);
+        meta[doc.id] = {
+          deadline: /^\d{4}-\d{2}-\d{2}$/.test(deadline) ? deadline : EMPTY_META.deadline,
+          pic: str(m.pic, 80),
+          note: str(m.note, 1000),
+        };
       }
     }
 
@@ -71,7 +127,7 @@ export function loadState(): PersistedState | null {
       };
     });
 
-    return { statuses, profile, milestones };
+    return { statuses, profile, milestones, customDocs, meta };
   } catch {
     return null;
   }

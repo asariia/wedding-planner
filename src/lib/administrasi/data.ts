@@ -31,7 +31,51 @@ export type AdminDocument = {
   handledAt: HandledAt;
   appliesTo: "both" | Party;
   conditionKey?: ConditionKey;
+  /** true untuk dokumen tambahan buatan pengguna (bisa diubah & dihapus). */
+  isCustom?: boolean;
 };
+
+/** Isian tambahan per dokumen (panel detail). Tanggal dalam format yyyy-mm-dd. */
+export type DocMeta = { deadline: string; pic: string; note: string };
+export type MetaMap = Record<string, DocMeta>;
+export const EMPTY_META: DocMeta = { deadline: "", pic: "", note: "" };
+
+export const HANDLED_OPTIONS: HandledAt[] = [
+  "RT/RW",
+  "Kelurahan",
+  "Kecamatan",
+  "KUA",
+  "Online",
+  "Mandiri",
+];
+
+export const GROUP_KEYS: GroupKey[] = [
+  "rt-rw",
+  "fotokopi",
+  "kelurahan",
+  "perlengkapan",
+  "kesehatan",
+  "pendaftaran",
+];
+
+export const APPLIES_LABEL: Record<AdminDocument["appliesTo"], string> = {
+  both: "CPP & CPW",
+  cpp: "Hanya CPP",
+  cpw: "Hanya CPW",
+};
+
+/** Selisih hari (b − a) antara dua tanggal yyyy-mm-dd, tanpa pengaruh zona waktu. */
+export function daysBetween(fromISO: string, toISO: string): number {
+  const [fy, fm, fd] = fromISO.split("-").map(Number);
+  const [ty, tm, td] = toISO.split("-").map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
+}
+
+export function deadlineLabel(days: number): string {
+  if (days < 0) return `Terlambat ${-days} hari`;
+  if (days === 0) return "Hari ini";
+  return `${days} hari lagi`;
+}
 
 export type AdminProfile = Record<ConditionKey, boolean>;
 
@@ -131,9 +175,9 @@ export const DOCUMENTS: AdminDocument[] = [
   { id: "izin-atasan", group: "pendaftaran", title: "Surat Izin Atasan (jika calon pengantin TNI/POLRI)", handledAt: "Mandiri", appliesTo: "both", conditionKey: "military" },
 ];
 
-export function initialStatuses(): StatusMap {
+export function initialStatuses(docs: AdminDocument[] = DOCUMENTS): StatusMap {
   return Object.fromEntries(
-    DOCUMENTS.map((d) => [d.id, { cpp: "belum", cpw: "belum" } as Record<Party, Status>]),
+    docs.map((d) => [d.id, { cpp: "belum", cpw: "belum" } as Record<Party, Status>]),
   );
 }
 
@@ -150,7 +194,7 @@ export function cellStatus(
 ): Status | null {
   if (!appliesToParty(doc, party)) return null;
   if (doc.conditionKey && !profile[doc.conditionKey]) return "na";
-  return statuses[doc.id][party];
+  return statuses[doc.id]?.[party] ?? "belum";
 }
 
 /** Status gabungan item (spec §3.2), opsional dibatasi ke satu pihak. */
@@ -181,13 +225,14 @@ export type Progress = {
 
 /** Hitung progress sel (item × pihak). "Berproses" dihitung 0. */
 export function computeProgress(
+  docs: AdminDocument[],
   statuses: StatusMap,
   profile: AdminProfile,
   party?: Party,
 ): Progress {
   const p: Progress = { done: 0, total: 0, proses: 0, belum: 0, na: 0 };
   const parties: Party[] = party ? [party] : ["cpp", "cpw"];
-  for (const doc of DOCUMENTS) {
+  for (const doc of docs) {
     for (const who of parties) {
       const s = cellStatus(doc, who, statuses, profile);
       if (s === null) continue;

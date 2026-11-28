@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import {
+  APPLIES_LABEL,
   CONDITIONS,
   DEFAULT_PROFILE,
   DOCUMENTS,
+  EMPTY_META,
   GROUPS,
+  HANDLED_OPTIONS,
   INITIAL_MILESTONES,
   MOCK_CONTEXT,
   PARTY_FULL,
@@ -14,11 +24,17 @@ import {
   appliesToParty,
   cellStatus,
   computeProgress,
+  daysBetween,
+  deadlineLabel,
   initialStatuses,
   itemStatus,
   type AdminDocument,
+  type AdminProfile,
   type ConditionKey,
+  type DocMeta,
   type GroupKey,
+  type HandledAt,
+  type MetaMap,
   type Milestone,
   type MilestoneStatus,
   type Party,
@@ -46,8 +62,18 @@ const STATUS_STYLE: Record<Status, string> = {
   na: "border border-dashed border-[var(--adm-line)] bg-transparent text-[var(--adm-ink-soft)]",
 };
 
+const FIELD =
+  "min-h-11 w-full rounded-xl border border-[var(--adm-line)] bg-[var(--adm-bg)] px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[var(--adm-accent)]";
+
 type StatusFilter = "all" | "belum" | "proses" | "selesai";
 type PartyFilter = "all" | "me" | "partner";
+
+function todayISO(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
 
 const subscribeNoop = () => () => {};
 
@@ -78,10 +104,17 @@ export default function AdministrasiView() {
 
 function AdministrasiContent() {
   const [saved] = useState(loadState);
+  const [today] = useState(todayISO);
+  const [customDocs, setCustomDocs] = useState<AdminDocument[]>(
+    () => saved?.customDocs ?? [],
+  );
   const [statuses, setStatuses] = useState<StatusMap>(
     () => saved?.statuses ?? initialStatuses(),
   );
-  const [profile, setProfile] = useState(() => saved?.profile ?? DEFAULT_PROFILE);
+  const [meta, setMeta] = useState<MetaMap>(() => saved?.meta ?? {});
+  const [profile, setProfile] = useState<AdminProfile>(
+    () => saved?.profile ?? DEFAULT_PROFILE,
+  );
   const [milestones, setMilestones] = useState<Milestone[]>(
     () => saved?.milestones ?? INITIAL_MILESTONES,
   );
@@ -90,29 +123,45 @@ function AdministrasiContent() {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
+
+  const docs = useMemo(() => [...DOCUMENTS, ...customDocs], [customDocs]);
 
   useEffect(() => {
-    saveState({ statuses, profile, milestones });
-  }, [statuses, profile, milestones]);
+    saveState({ statuses, profile, milestones, customDocs, meta });
+  }, [statuses, profile, milestones, customDocs, meta]);
 
   function resetAll() {
-    if (!window.confirm("Reset semua status dan profil administrasi?")) return;
+    if (
+      !window.confirm(
+        "Reset semua status, profil, dokumen tambahan, dan catatan administrasi?",
+      )
+    ) {
+      return;
+    }
     clearState();
+    setCustomDocs([]);
     setStatuses(initialStatuses());
+    setMeta({});
     setProfile(DEFAULT_PROFILE);
     setMilestones(INITIAL_MILESTONES);
+    setDetailId(null);
   }
 
-  const total = useMemo(() => computeProgress(statuses, profile), [statuses, profile]);
+  const total = useMemo(
+    () => computeProgress(docs, statuses, profile),
+    [docs, statuses, profile],
+  );
   const byParty = useMemo(
     () => ({
-      cpp: computeProgress(statuses, profile, "cpp"),
-      cpw: computeProgress(statuses, profile, "cpw"),
+      cpp: computeProgress(docs, statuses, profile, "cpp"),
+      cpw: computeProgress(docs, statuses, profile, "cpw"),
     }),
-    [statuses, profile],
+    [docs, statuses, profile],
   );
 
-  const remainingDocs = DOCUMENTS.filter((d) => {
+  const remainingDocs = docs.filter((d) => {
     const s = itemStatus(d, statuses, profile);
     return s !== "selesai" && s !== "na";
   });
@@ -121,7 +170,7 @@ function AdministrasiContent() {
   function setCell(docId: string, party: Party, status: Status) {
     setStatuses((prev) => ({
       ...prev,
-      [docId]: { ...prev[docId], [party]: status },
+      [docId]: { ...(prev[docId] ?? { cpp: "belum", cpw: "belum" }), [party]: status },
     }));
     setOpenMenu(null);
   }
@@ -129,9 +178,9 @@ function AdministrasiContent() {
   function markGroupDone(group: GroupKey) {
     setStatuses((prev) => {
       const next = { ...prev };
-      for (const doc of DOCUMENTS) {
+      for (const doc of docs) {
         if (doc.group !== group) continue;
-        const cell = { ...next[doc.id] };
+        const cell = { ...(next[doc.id] ?? { cpp: "belum", cpw: "belum" }) };
         for (const party of ["cpp", "cpw"] as Party[]) {
           const s = cellStatus(doc, party, prev, profile);
           if (s !== null && s !== "na") cell[party] = "selesai";
@@ -140,6 +189,37 @@ function AdministrasiContent() {
       }
       return next;
     });
+  }
+
+  function updateMeta(id: string, patch: Partial<DocMeta>) {
+    setMeta((prev) => ({ ...prev, [id]: { ...(prev[id] ?? EMPTY_META), ...patch } }));
+  }
+
+  function addDoc(input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">) {
+    const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    setCustomDocs((prev) => [...prev, { ...input, id, isCustom: true }]);
+    setStatuses((prev) => ({ ...prev, [id]: { cpp: "belum", cpw: "belum" } }));
+    setNewOpen(false);
+    setDetailId(id);
+  }
+
+  function renameDoc(id: string, title: string) {
+    setCustomDocs((prev) => prev.map((d) => (d.id === id ? { ...d, title } : d)));
+  }
+
+  function deleteDoc(id: string) {
+    setCustomDocs((prev) => prev.filter((d) => d.id !== id));
+    setStatuses((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setMeta((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setDetailId(null);
   }
 
   function setMilestoneStatus(key: Milestone["key"], status: MilestoneStatus) {
@@ -179,13 +259,23 @@ function AdministrasiContent() {
     return true;
   }
 
-  const visibleCount = DOCUMENTS.filter(isVisible).length;
+  const visibleCount = docs.filter(isVisible).length;
 
-  // ---- langkah berikutnya ----------------------------------------------
-  const nextUp = [
-    ...remainingDocs.filter((d) => itemStatus(d, statuses, profile) === "proses"),
-    ...remainingDocs.filter((d) => itemStatus(d, statuses, profile) === "belum"),
-  ].slice(0, 2);
+  // ---- langkah berikutnya: terlambat dulu, lalu berproses, lalu belum ----
+  function isOverdue(doc: AdminDocument): boolean {
+    const dl = meta[doc.id]?.deadline;
+    return !!dl && daysBetween(today, dl) < 0;
+  }
+  const nextUp = [...remainingDocs]
+    .sort((a, b) => {
+      const rank = (d: AdminDocument) =>
+        (isOverdue(d) ? 0 : 2) +
+        (itemStatus(d, statuses, profile) === "proses" ? 0 : 1);
+      return rank(a) - rank(b);
+    })
+    .slice(0, 2);
+
+  const detailDoc = detailId ? docs.find((d) => d.id === detailId) : undefined;
 
   return (
     <main className="adm min-h-screen px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
@@ -197,7 +287,8 @@ function AdministrasiContent() {
           </h1>
           <p className="mt-1 max-w-2xl text-[var(--adm-ink-soft)]">
             Pantau dokumen nikah {PARTY_FULL.cpp} dan {PARTY_FULL.cpw} dari RT/RW
-            sampai KUA. Ketuk kotak untuk menandai selesai.
+            sampai KUA. Ketuk kotak untuk menandai selesai, ketuk nama dokumen
+            untuk detail.
           </p>
         </header>
 
@@ -254,8 +345,19 @@ function AdministrasiContent() {
                         {STATUS_ICON[itemStatus(d, statuses, profile)]}
                       </span>
                       <span className="min-w-0 text-sm">
-                        {d.title}{" "}
+                        <button
+                          type="button"
+                          onClick={() => setDetailId(d.id)}
+                          className="text-left underline-offset-2 hover:underline"
+                        >
+                          {d.title}
+                        </button>{" "}
                         <HandledBadge value={d.handledAt} code={d.formCode} />
+                        {isOverdue(d) && (
+                          <span className="ml-1 font-medium text-[var(--adm-accent)]">
+                            · {deadlineLabel(daysBetween(today, meta[d.id].deadline))}
+                          </span>
+                        )}
                       </span>
                     </li>
                   ))}
@@ -320,14 +422,23 @@ function AdministrasiContent() {
               ]}
             />
           </div>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari dokumen, mis. KTP atau N1"
-            aria-label="Cari dokumen"
-            className="min-h-11 w-full rounded-2xl border border-[var(--adm-line)] bg-[var(--adm-surface)] px-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-[var(--adm-accent)]"
-          />
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Cari dokumen, mis. KTP atau N1"
+              aria-label="Cari dokumen"
+              className={`${FIELD} sm:flex-1`}
+            />
+            <button
+              type="button"
+              onClick={() => setNewOpen(true)}
+              className="min-h-11 rounded-xl bg-[var(--adm-ink)] px-5 text-sm font-medium text-[var(--adm-bg)]"
+            >
+              + Tambah dokumen
+            </button>
+          </div>
         </section>
 
         {/* Daftar dokumen */}
@@ -341,9 +452,9 @@ function AdministrasiContent() {
           )}
 
           {GROUPS.map((group) => {
-            const docs = DOCUMENTS.filter((d) => d.group === group.key && isVisible(d));
-            if (docs.length === 0) return null;
-            const gp = groupProgress(group.key, statuses, profile);
+            const groupDocs = docs.filter((d) => d.group === group.key && isVisible(d));
+            if (groupDocs.length === 0) return null;
+            const gp = groupProgress(docs, group.key, statuses, profile);
             const isCollapsed = collapsed[group.key] ?? false;
             return (
               <div
@@ -390,13 +501,26 @@ function AdministrasiContent() {
                       <span>{PARTY_LABEL.cpw}</span>
                     </div>
                     <ul className="divide-y divide-[var(--adm-line)]">
-                      {docs.map((doc) => (
+                      {groupDocs.map((doc) => (
                         <li
                           key={doc.id}
                           className="grid gap-3 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_110px_170px_170px] lg:items-center"
                         >
                           <div className="min-w-0">
-                            <p className="font-medium">{doc.title}</p>
+                            <button
+                              type="button"
+                              onClick={() => setDetailId(doc.id)}
+                              aria-label={`Buka detail: ${doc.title}`}
+                              className="-mx-1 min-h-11 rounded-lg px-1 text-left font-medium underline-offset-2 hover:underline"
+                            >
+                              {doc.title}
+                            </button>
+                            <DocMetaLine
+                              doc={doc}
+                              meta={meta[doc.id]}
+                              today={today}
+                              status={itemStatus(doc, statuses, profile)}
+                            />
                             <p className="mt-1 lg:hidden">
                               <HandledBadge value={doc.handledAt} code={doc.formCode} />
                             </p>
@@ -465,7 +589,7 @@ function AdministrasiContent() {
                       onChange={(e) =>
                         setMilestoneStatus(m.key, e.target.value as MilestoneStatus)
                       }
-                      className="min-h-11 w-full rounded-xl border border-[var(--adm-line)] bg-[var(--adm-bg)] px-3 text-base"
+                      className={FIELD}
                     >
                       <option value="belum">Belum Mulai</option>
                       <option value="proses">Sedang Berproses</option>
@@ -478,7 +602,7 @@ function AdministrasiContent() {
                       type="date"
                       value={m.date}
                       onChange={(e) => setMilestoneDate(m.key, e.target.value)}
-                      className="min-h-11 w-full rounded-xl border border-[var(--adm-line)] bg-[var(--adm-bg)] px-3 text-base"
+                      className={FIELD}
                     />
                   </label>
                 </div>
@@ -512,6 +636,28 @@ function AdministrasiContent() {
           </p>
         </footer>
       </div>
+
+      {detailDoc && (
+        <DetailPanel
+          key={detailDoc.id}
+          doc={detailDoc}
+          statuses={statuses}
+          profile={profile}
+          meta={meta[detailDoc.id] ?? EMPTY_META}
+          today={today}
+          onClose={() => setDetailId(null)}
+          onSetCell={(party, s) => setCell(detailDoc.id, party, s)}
+          onMeta={(patch) => updateMeta(detailDoc.id, patch)}
+          onRename={(title) => renameDoc(detailDoc.id, title)}
+          onDelete={() => {
+            if (window.confirm(`Hapus dokumen "${detailDoc.title}"?`)) {
+              deleteDoc(detailDoc.id);
+            }
+          }}
+        />
+      )}
+
+      {newOpen && <NewDocDialog onClose={() => setNewOpen(false)} onCreate={addDoc} />}
     </main>
   );
 }
@@ -519,13 +665,14 @@ function AdministrasiContent() {
 // ---- komponen kecil -------------------------------------------------------
 
 function groupProgress(
+  docs: AdminDocument[],
   group: GroupKey,
   statuses: StatusMap,
-  profile: typeof DEFAULT_PROFILE,
+  profile: AdminProfile,
 ) {
   let done = 0;
   let total = 0;
-  for (const doc of DOCUMENTS) {
+  for (const doc of docs) {
     if (doc.group !== group) continue;
     for (const party of ["cpp", "cpw"] as Party[]) {
       const s = cellStatus(doc, party, statuses, profile);
@@ -535,6 +682,50 @@ function groupProgress(
     }
   }
   return { done, total };
+}
+
+function DocMetaLine({
+  doc,
+  meta,
+  today,
+  status,
+}: {
+  doc: AdminDocument;
+  meta: DocMeta | undefined;
+  today: string;
+  status: Status;
+}) {
+  const days = meta?.deadline ? daysBetween(today, meta.deadline) : null;
+  const overdue = days !== null && days < 0 && status !== "selesai" && status !== "na";
+  const hasAny = doc.isCustom || days !== null || meta?.pic || meta?.note;
+  if (!hasAny) return null;
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--adm-ink-soft)]">
+      {doc.isCustom && (
+        <span className="rounded-full bg-[var(--adm-blush)] px-2 py-0.5 font-medium text-[var(--adm-ink)]">
+          Tambahan
+        </span>
+      )}
+      {days !== null && (
+        <span className={overdue ? "font-semibold text-[var(--adm-accent)]" : ""}>
+          <span aria-hidden>⏱ </span>
+          {status === "selesai" ? "Tenggat " + meta?.deadline : deadlineLabel(days)}
+        </span>
+      )}
+      {meta?.pic && (
+        <span>
+          <span aria-hidden>👤 </span>
+          {meta.pic}
+        </span>
+      )}
+      {meta?.note && (
+        <span>
+          <span aria-hidden>📝 </span>
+          Ada catatan
+        </span>
+      )}
+    </p>
+  );
 }
 
 function ProgressRing({ done, total }: { done: number; total: number }) {
@@ -743,7 +934,6 @@ function StatusCell({
   }
 
   const open = openMenu === menuId;
-
   const accent = isMe ? "ring-2 ring-[var(--adm-accent)]/60" : "";
 
   if (lockedByProfile) {
@@ -827,5 +1017,350 @@ function StatusCell({
         </>
       )}
     </div>
+  );
+}
+
+// ---- panel detail & dialog tambah ----------------------------------------
+
+/** Bottom sheet di mobile, panel samping di desktop. */
+function Sheet({
+  label,
+  onClose,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Tutup"
+        tabIndex={-1}
+        onClick={onClose}
+        className="fixed inset-0 z-30 cursor-default bg-black/40"
+      />
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+        }}
+        className="fixed inset-x-0 bottom-0 z-40 max-h-[90vh] overflow-y-auto rounded-t-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5 text-[var(--adm-ink)] shadow-2xl outline-none sm:p-6 lg:inset-y-0 lg:left-auto lg:right-0 lg:max-h-none lg:w-[440px] lg:rounded-none lg:rounded-l-3xl"
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
+function SheetHeader({
+  title,
+  onClose,
+}: {
+  title: ReactNode;
+  onClose: () => void;
+}) {
+  return (
+    <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="min-w-0 flex-1">{title}</div>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Tutup"
+        className="min-h-11 min-w-11 rounded-full border border-[var(--adm-line)] text-lg"
+      >
+        <span aria-hidden>×</span>
+      </button>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium text-[var(--adm-ink-soft)]">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function DetailPanel({
+  doc,
+  statuses,
+  profile,
+  meta,
+  today,
+  onClose,
+  onSetCell,
+  onMeta,
+  onRename,
+  onDelete,
+}: {
+  doc: AdminDocument;
+  statuses: StatusMap;
+  profile: AdminProfile;
+  meta: DocMeta;
+  today: string;
+  onClose: () => void;
+  onSetCell: (party: Party, s: Status) => void;
+  onMeta: (patch: Partial<DocMeta>) => void;
+  onRename: (title: string) => void;
+  onDelete: () => void;
+}) {
+  const days = meta.deadline ? daysBetween(today, meta.deadline) : null;
+  const status = itemStatus(doc, statuses, profile);
+
+  return (
+    <Sheet label={`Detail dokumen: ${doc.title}`} onClose={onClose}>
+      <SheetHeader
+        onClose={onClose}
+        title={
+          doc.isCustom ? (
+            <input
+              value={doc.title}
+              onChange={(e) => onRename(e.target.value)}
+              onBlur={(e) => {
+                if (!e.target.value.trim()) onRename("Dokumen tanpa nama");
+              }}
+              aria-label="Nama dokumen"
+              maxLength={200}
+              className={`${FIELD} text-lg font-semibold`}
+            />
+          ) : (
+            <h2 className="text-lg font-semibold leading-snug">{doc.title}</h2>
+          )
+        }
+      />
+
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <HandledBadge value={doc.handledAt} code={doc.formCode} />
+        <span className="rounded-full bg-[var(--adm-butter)] px-2.5 py-0.5 text-xs font-medium">
+          {APPLIES_LABEL[doc.appliesTo]}
+        </span>
+        {doc.isCustom && (
+          <span className="rounded-full bg-[var(--adm-blush)] px-2.5 py-0.5 text-xs font-medium">
+            Tambahan
+          </span>
+        )}
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>
+          {STATUS_ICON[status]} {STATUS_LABEL[status]}
+        </span>
+      </div>
+
+      <div className="space-y-4">
+        <fieldset className="grid gap-3 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-medium text-[var(--adm-ink-soft)]">
+            Status
+          </legend>
+          {(["cpp", "cpw"] as Party[]).map((party) => {
+            const s = cellStatus(doc, party, statuses, profile);
+            if (s === null) {
+              return (
+                <p key={party} className="text-sm text-[var(--adm-ink-soft)]">
+                  <strong>{PARTY_LABEL[party]}:</strong> tidak berlaku untuk dokumen ini.
+                </p>
+              );
+            }
+            if (doc.conditionKey && !profile[doc.conditionKey]) {
+              return (
+                <p key={party} className="text-sm text-[var(--adm-ink-soft)]">
+                  <strong>{PARTY_LABEL[party]}:</strong> tidak berlaku. Aktifkan di
+                  Profil administrasi.
+                </p>
+              );
+            }
+            return (
+              <Field key={party} label={`${PARTY_LABEL[party]}${party === ME ? " (kamu)" : ""}`}>
+                <select
+                  value={s}
+                  onChange={(e) => onSetCell(party, e.target.value as Status)}
+                  className={FIELD}
+                >
+                  {(["belum", "proses", "selesai", "na"] as Status[]).map((opt) => (
+                    <option key={opt} value={opt}>
+                      {STATUS_LABEL[opt]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            );
+          })}
+        </fieldset>
+
+        <Field label="Tenggat">
+          <input
+            type="date"
+            value={meta.deadline}
+            onChange={(e) => onMeta({ deadline: e.target.value })}
+            className={FIELD}
+          />
+          {days !== null && (
+            <span
+              className={`mt-1 block text-xs ${
+                days < 0 && status !== "selesai"
+                  ? "font-semibold text-[var(--adm-accent)]"
+                  : "text-[var(--adm-ink-soft)]"
+              }`}
+            >
+              {deadlineLabel(days)}
+            </span>
+          )}
+        </Field>
+
+        <Field label="PIC (yang mengurus)">
+          <input
+            type="text"
+            value={meta.pic}
+            onChange={(e) => onMeta({ pic: e.target.value })}
+            placeholder="Mis. Ibu, Kak Rani"
+            maxLength={80}
+            className={FIELD}
+          />
+        </Field>
+
+        <Field label="Catatan">
+          <textarea
+            value={meta.note}
+            onChange={(e) => onMeta({ note: e.target.value })}
+            placeholder="Mis. KTP bapak masih dibawa Ibu"
+            maxLength={1000}
+            rows={4}
+            className={`${FIELD} py-2`}
+          />
+        </Field>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        {doc.isCustom ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            className="min-h-11 rounded-xl border border-[var(--adm-accent)] px-4 text-sm font-medium text-[var(--adm-accent)]"
+          >
+            Hapus dokumen
+          </button>
+        ) : (
+          <span className="text-xs text-[var(--adm-ink-soft)]">
+            Dokumen bawaan tidak bisa dihapus, hanya ditandai Tidak berlaku.
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-11 rounded-xl bg-[var(--adm-ink)] px-5 text-sm font-medium text-[var(--adm-bg)]"
+        >
+          Selesai
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function NewDocDialog({
+  onClose,
+  onCreate,
+}: {
+  onClose: () => void;
+  onCreate: (
+    input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">,
+  ) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [group, setGroup] = useState<GroupKey>("pendaftaran");
+  const [handledAt, setHandledAt] = useState<HandledAt>("Mandiri");
+  const [appliesTo, setAppliesTo] = useState<AdminDocument["appliesTo"]>("both");
+  const trimmed = title.trim();
+
+  return (
+    <Sheet label="Tambah dokumen" onClose={onClose}>
+      <SheetHeader
+        onClose={onClose}
+        title={<h2 className="text-lg font-semibold">Tambah dokumen</h2>}
+      />
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!trimmed) return;
+          onCreate({ title: trimmed, group, handledAt, appliesTo });
+        }}
+      >
+        <Field label="Nama dokumen">
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Mis. Surat keterangan domisili"
+            maxLength={200}
+            required
+            className={FIELD}
+          />
+        </Field>
+        <Field label="Kelompok">
+          <select
+            value={group}
+            onChange={(e) => setGroup(e.target.value as GroupKey)}
+            className={FIELD}
+          >
+            {GROUPS.map((g) => (
+              <option key={g.key} value={g.key}>
+                {g.title}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Diurus di">
+          <select
+            value={handledAt}
+            onChange={(e) => setHandledAt(e.target.value as HandledAt)}
+            className={FIELD}
+          >
+            {HANDLED_OPTIONS.map((h) => (
+              <option key={h} value={h}>
+                {h}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Berlaku untuk">
+          <select
+            value={appliesTo}
+            onChange={(e) => setAppliesTo(e.target.value as AdminDocument["appliesTo"])}
+            className={FIELD}
+          >
+            {(Object.keys(APPLIES_LABEL) as AdminDocument["appliesTo"][]).map((k) => (
+              <option key={k} value={k}>
+                {APPLIES_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 rounded-xl border border-[var(--adm-line)] px-4 text-sm font-medium"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            disabled={!trimmed}
+            className="min-h-11 rounded-xl bg-[var(--adm-ink)] px-5 text-sm font-medium text-[var(--adm-bg)] disabled:opacity-40"
+          >
+            Tambah
+          </button>
+        </div>
+      </form>
+    </Sheet>
   );
 }

@@ -273,5 +273,5 @@ siapDaftarKua = semua sel berlaku berstatus "selesai"
 | Cakupan dokumen               | Versi KUA (akad) saja untuk rilis ini. Versi pemberkatan / catatan sipil ditunda.                  |
 | Lampiran foto/scan            | P2, menunggu keputusan backend & storage di SPEC §12.                                              |
 | Tenggat default KUA           | 10 hari kerja sebelum akad, bisa diedit pengguna. Teks UI menyarankan cek ke KUA setempat.         |
-| PIC                           | Hanya nama, sesuai SPEC §2. Tidak ada pengingat ke PIC.                                            |
+| PIC                           | Hanya nama, sesuai SPEC §2. Tidak ada pengingat ke PIC. Sebelum modul Pengaturan (daftar PIC) ada, kolom PIC berupa teks bebas; nanti diganti pilihan dari daftar PIC. |
 | Nama branch                   | `fitur/sasa-administrator` dipakai untuk M6 Administrasi (sama dengan `fitur/administrasi` di SPEC §11). |
