@@ -189,35 +189,34 @@ function Summary({ items, today }: { items: Item[]; today: Date }) {
 
       <Paper withBorder radius="lg" p="md">
         <Text fz="sm" fw={500} c="dimmed" mb="sm">Progres keseluruhan</Text>
-        <Stack gap="md">
-          <Group gap="md" align="center" wrap="nowrap">
-            <RingProgress
-              size={88}
-              thickness={9}
-              roundCaps
-              sections={[{ value: pct, color: "moss" }]}
-              label={<Text ta="center" fw={700} fz="md">{pct}%</Text>}
-              style={{ flex: "none" }}
-            />
-            <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
-              <Text fw={600} fz={{ base: "md", sm: "lg" }}>{done} dari {total} kebutuhan selesai</Text>
-              <Progress.Root size="lg" radius="xl" aria-label="Sebaran status kebutuhan">
-                {perStatus.filter((p) => p.n > 0).map((p) => (
-                  <Progress.Section key={p.s} value={(p.n / total) * 100} color={STATUS_COLOR[p.s]} />
-                ))}
-              </Progress.Root>
-            </Stack>
-          </Group>
-          <SimpleGrid cols={{ base: 2, xs: 3 }} spacing="md" verticalSpacing={8}>
-            {perStatus.map((p) => (
-              <Group key={p.s} gap={8} wrap="nowrap">
-                <Dot color={STATUS_COLOR[p.s]} />
-                <Text fz="sm" style={{ minWidth: 0 }}>{p.s}</Text>
-                <Text fz="sm" fw={700} ml="auto" style={{ fontVariantNumeric: "tabular-nums" }}>{p.n}</Text>
-              </Group>
-            ))}
-          </SimpleGrid>
-        </Stack>
+        <Group gap="lg" align="center" wrap="nowrap">
+          <RingProgress
+            size={88}
+            thickness={9}
+            roundCaps
+            sections={[{ value: pct, color: "moss" }]}
+            label={<Text ta="center" fw={700} fz="md">{pct}%</Text>}
+            style={{ flex: "none" }}
+          />
+          <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
+            <Text fw={600} fz={{ base: "md", sm: "lg" }}>{done} dari {total} kebutuhan selesai</Text>
+            <Progress.Root size="lg" radius="xl" aria-label="Perbandingan jumlah kebutuhan per status">
+              {perStatus.filter((p) => p.n > 0).map((p) => (
+                <Progress.Section key={p.s} value={(p.n / total) * 100} color={STATUS_COLOR[p.s]} />
+              ))}
+            </Progress.Root>
+          </Stack>
+        </Group>
+        <Text fz="xs" c="dimmed" mt="md" mb={6} ta="center">Jumlah kebutuhan per status</Text>
+        <Group gap="md" justify="center" style={{ rowGap: 6 }}>
+          {perStatus.map((p) => (
+            <Group key={p.s} gap={6} wrap="nowrap">
+              <Dot color={STATUS_COLOR[p.s]} />
+              <Text fz="sm">{p.s}</Text>
+              <Text fz="sm" fw={700} style={{ fontVariantNumeric: "tabular-nums" }}>{p.n}</Text>
+            </Group>
+          ))}
+        </Group>
       </Paper>
     </Stack>
   );
@@ -845,8 +844,6 @@ function CategoryModal({
 }
 
 /* ---------- kerangka aplikasi ---------- */
-
-
 
 /* ---------- halaman ---------- */
 

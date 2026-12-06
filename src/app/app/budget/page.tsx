@@ -679,6 +679,10 @@ export default function BudgetPage() {
   const sisaTarget = budgetSetup.targetBudget - totalPlan;
   const usedCategories = [...new Set(items.map((i) => i.kategori))].sort();
   const pctUsed = budgetSetup.targetBudget > 0 ? Math.round((totalPlan / budgetSetup.targetBudget) * 100) : 0;
+  const mood =
+    pctUsed > 100 ? { text: `Over budget ${formatRupiah(totalPlan - budgetSetup.targetBudget)}`, color: "red.7" }
+    : pctUsed > 85 ? { text: `Hampir mentok, sisa ${formatRupiah(sisaTarget)}`, color: "rosy.9" }
+    : { text: `Aman, sisa ${formatRupiah(sisaTarget)}`, color: "moss.8" };
 
   function handleSave(item: BudgetItem) {
     setItems((prev) => {
@@ -773,7 +777,10 @@ export default function BudgetPage() {
             <span>Target: {formatRupiah(budgetSetup.targetBudget)}</span>
           </Group>
           <Progress value={Math.min(pctUsed, 100)} size="lg" radius="xl" color={totalPlan > budgetSetup.targetBudget ? "red" : "rosy"} aria-label="Budget terpakai" />
-          <Text fz="xs" c="dimmed" mt={6}>{pctUsed}% dari target budget</Text>
+          <Group justify="space-between" mt={6}>
+            <Text fz="xs" c="dimmed">{pctUsed}% dari target budget</Text>
+            <Text fz="xs" fw={600} c={mood.color}>{mood.text}</Text>
+          </Group>
         </Card>
 
         <UpcomingPaymentsSection items={items} />
