@@ -1,5 +1,6 @@
 "use client";
 
+import { Box, Group, Paper, SimpleGrid, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useState } from "react";
 import { dispatch } from "../store";
 import { eventTotals, isVisibleTo, itemStatus, rp } from "../logic";
@@ -15,7 +16,7 @@ import {
 } from "../constants";
 import { NEEDS_VALIDATION } from "../templates";
 import type { DecorMode, DecorStatus, Payer, Religion, SeserahanEvent, SeserahanState, Side } from "../types";
-import { Button, Field, MoneyInput, Segmented, Sheet, Toggle, inputCls, toast } from "./ui";
+import { Button, Field, MoneyInput, Segmented, SelectField, Sheet, Toggle, toast } from "./ui";
 
 // ---------- Box ----------
 
@@ -39,7 +40,7 @@ export function BoxSheet({
     }
     setConfirm(false);
     update({ decorStatus: v });
-    if (v === "siap") toast(`${box!.name} siap dibawa! 🚗💨`);
+    if (v === "siap") toast(`${box!.name} siap dibawa!`);
   }
 
   return (
@@ -49,69 +50,62 @@ export function BoxSheet({
       title={box.name}
       subtitle={`${EVENT_META[event.type].label} · ${inside.length} item`}
       footer={
-        <div className="flex justify-between gap-2">
+        <Group justify="space-between" gap="sm">
           <Button variant="danger" onClick={() => { dispatch({ type: "removeBox", id: box.id }); toast("Box dihapus, isinya balik ke 'belum masuk box'"); onClose(); }}>
             Hapus box
           </Button>
           <Button variant="primary" onClick={onClose}>Selesai</Button>
-        </div>
+        </Group>
       }
     >
-      <div className="flex flex-col gap-5">
-        <Field label="Nama box">
-          <input id="box-name" className={inputCls} value={box.name} onChange={(e) => update({ name: e.target.value })} />
-        </Field>
+      <Stack gap="lg">
+        <TextInput id="box-name" label="Nama box" value={box.name} onChange={(e) => update({ name: e.currentTarget.value })} />
         <Field label="Status hias">
           <Segmented label="Status hias" value={box.decorStatus} onChange={setStatus}
             options={(["belum", "proses", "siap"] as DecorStatus[]).map((v) => ({ value: v, label: DECOR_STATUS_LABEL[v] }))} />
         </Field>
         {confirm && (
-          <div className="flex flex-col gap-2 rounded-2xl bg-butter p-3 text-sm">
-            <p>Masih ada {notReady} item belum siap di box ini. Tetap tandai siap dibawa?</p>
-            <div className="flex gap-2">
+          <Paper p="sm" radius="md" bg="beige.2">
+            <Text fz="sm">Masih ada {notReady} item belum siap di box ini. Tetap tandai siap dibawa?</Text>
+            <Group gap="xs" mt="xs">
               <Button onClick={() => setConfirm(false)}>Nggak jadi</Button>
               <Button variant="primary" onClick={() => setStatus("siap")}>Tetap tandai</Button>
-            </div>
-          </div>
+            </Group>
+          </Paper>
         )}
-        <Field label="Dibawa oleh (hari H)" hint="Muncul juga di Checklist Hari H.">
-          <select id="box-pic" className={inputCls} value={box.carrierPic ?? ""} onChange={(e) => update({ carrierPic: e.target.value || null })}>
-            <option value="">Belum ada</option>
-            {s.pics.map((p) => <option key={p}>{p}</option>)}
-          </select>
-        </Field>
+        <SelectField id="box-pic" label="Dibawa oleh (hari H)" hint="Muncul juga di Checklist Hari H." value={box.carrierPic ?? ""} onChange={(v) => update({ carrierPic: v || null })}
+          data={[{ value: "", label: "Belum ada" }, ...s.pics.map((p) => ({ value: p, label: p }))]} />
         {perBox && (
-          <div className="grid grid-cols-2 items-end gap-3">
-            <Field label="Biaya hias"><MoneyInput id="box-cost" value={box.decorCost} onChange={(v) => update({ decorCost: v })} /></Field>
+          <SimpleGrid cols={2} style={{ alignItems: "end" }}>
+            <MoneyInput id="box-cost" label="Biaya hias" value={box.decorCost} onChange={(v) => update({ decorCost: v })} />
             <Toggle checked={box.decorPaid} onChange={(v) => update({ decorPaid: v })} label="Lunas" />
-          </div>
+          </SimpleGrid>
         )}
-        <Field label="Catatan">
-          <input id="box-notes" className={inputCls} placeholder="mis. tema sage, pita emas" value={box.notes} onChange={(e) => update({ notes: e.target.value })} />
-        </Field>
+        <TextInput id="box-notes" label="Catatan" placeholder="mis. tema sage, pita emas" value={box.notes} onChange={(e) => update({ notes: e.currentTarget.value })} />
         <div>
-          <h3 className="font-serif text-xl">Isi box</h3>
+          <Title order={3} fz="lg">Isi box</Title>
           {inside.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-soft">Masih kosong. Masukkan item dari detail item atau tombol &quot;Bagi otomatis&quot;.</p>
+            <Text fz="sm" c="dimmed" mt="xs">Masih kosong. Masukkan item dari detail item atau tombol &quot;Bagi otomatis&quot;.</Text>
           ) : (
-            <ul className="mt-2 flex flex-col gap-1.5">
+            <Stack gap={6} mt="xs" component="ul" m={0} p={0} style={{ listStyle: "none" }}>
               {inside.map((it) => {
                 const show = isVisibleTo(it, s.viewer);
                 const st = itemStatus(it, true);
                 return (
                   <li key={it.id}>
-                    <button type="button" disabled={!show} onClick={() => onOpenItem(it.id)}
-                      className="flex w-full items-center justify-between gap-2 rounded-2xl bg-white px-3 py-2 text-left text-sm">
-                      <span className="truncate">{show ? it.name : "🎁 Item kejutan"}</span>
-                      <span className="text-xs text-ink-soft">{st.label}</span>
-                    </button>
+                    <Paper component="button" type="button" disabled={!show} onClick={() => onOpenItem(it.id)} w="100%" px="sm" py={8} radius="md" withBorder bg="white" style={{ cursor: show ? "pointer" : "default", textAlign: "left" }}>
+                      <Group justify="space-between" gap="xs" wrap="nowrap">
+                        <Text fz="sm" truncate>{show ? it.name : "Item kejutan"}</Text>
+                        <Text fz="xs" c="dimmed">{st.label}</Text>
+                      </Group>
+                    </Paper>
                   </li>
                 );
               })}
-            </ul>
+            </Stack>
           )}
         </div>
-      </div>
+      </Stack>
     </Sheet>
   );
 }
@@ -126,15 +120,13 @@ export function EventSettingsSheet({ open, s, event, onClose }: { open: boolean;
   const meta = EVENT_META[event.type];
 
   return (
-    <Sheet open onClose={onClose} title={<>Atur <em className="text-blush-deep">{meta.short.toLowerCase()}</em></>} subtitle={meta.label}
-      footer={<Button variant="primary" className="w-full" onClick={onClose}>Selesai</Button>}>
-      <div className="flex flex-col gap-5">
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Tanggal">
-            <input id="ev-date" type="date" className={inputCls} value={event.date ?? ""} onChange={(e) => update({ date: e.target.value || null })} />
-          </Field>
-          <Field label="Target budget"><MoneyInput id="ev-target" value={event.targetBudget} onChange={(v) => update({ targetBudget: v })} /></Field>
-        </div>
+    <Sheet open onClose={onClose} title={`Atur ${meta.short.toLowerCase()}`} subtitle={meta.label}
+      footer={<Button variant="primary" fullWidth onClick={onClose}>Selesai</Button>}>
+      <Stack gap="lg">
+        <SimpleGrid cols={2}>
+          <TextInput id="ev-date" label="Tanggal" type="date" value={event.date ?? ""} onChange={(e) => update({ date: e.currentTarget.value || null })} />
+          <MoneyInput id="ev-target" label="Target budget" value={event.targetBudget} onChange={(v) => update({ targetBudget: v })} />
+        </SimpleGrid>
         <Field label="Ditanggung oleh">
           <Segmented label="Ditanggung oleh" value={event.payer} onChange={(payer: Payer) => update({ payer })}
             options={(["pria", "wanita", "bersama"] as Payer[]).map((p) => ({ value: p, label: PAYER_LABEL[p] }))} />
@@ -144,60 +136,59 @@ export function EventSettingsSheet({ open, s, event, onClose }: { open: boolean;
             options={(["paket", "per_box", "diy", "belum"] as DecorMode[]).map((m) => ({ value: m, label: DECOR_MODE_LABEL[m] }))} />
         </Field>
         {event.decorMode !== "belum" && event.decorMode !== "diy" && (
-          <Field label="Vendor hias" hint="Nanti bisa dipilih dari Vendor Hub (kategori Hiasan Seserahan).">
-            <input id="ev-vendor" className={inputCls} placeholder="Nama vendor" value={event.decorVendor} onChange={(e) => update({ decorVendor: e.target.value })} />
-          </Field>
+          <TextInput id="ev-vendor" label="Vendor hias" description="Nanti bisa dipilih dari Vendor Hub (kategori Hiasan Seserahan)." inputWrapperOrder={["label", "input", "description"]}
+            placeholder="Nama vendor" value={event.decorVendor} onChange={(e) => update({ decorVendor: e.currentTarget.value })} />
         )}
         {event.decorMode === "paket" && (
-          <div className="grid grid-cols-2 items-end gap-3">
-            <Field label="Harga paket"><MoneyInput id="ev-pkg" value={event.decorPackagePrice} onChange={(v) => update({ decorPackagePrice: v })} /></Field>
+          <SimpleGrid cols={2} style={{ alignItems: "end" }}>
+            <MoneyInput id="ev-pkg" label="Harga paket" value={event.decorPackagePrice} onChange={(v) => update({ decorPackagePrice: v })} />
             <Toggle checked={event.decorPackagePaid} onChange={(v) => update({ decorPackagePaid: v })} label="Lunas" />
-          </div>
+          </SimpleGrid>
         )}
         {(event.decorMode === "per_box" || event.decorMode === "diy") && (
-          <p className="text-sm text-ink-soft">Biaya hias diisi di masing-masing box.</p>
+          <Text fz="sm" c="dimmed">Biaya hias diisi di masing-masing box.</Text>
         )}
 
-        <div className="rounded-3xl bg-butter/70 p-4 text-sm">
-          <p className="text-xs font-medium tracking-widest text-ink-soft uppercase">Masuk ke Budget Planner sebagai</p>
-          <p className="mt-2 font-medium">{meta.label} · {PAYER_LABEL[event.payer]}</p>
-          <p className="mt-1 text-ink-soft tabular-nums">
+        <Paper p="md" radius="lg" bg="beige.2">
+          <Text className="eyebrow">Masuk ke Budget Planner sebagai</Text>
+          <Text mt="xs" fw={500} fz="sm">{meta.label} · {PAYER_LABEL[event.payer]}</Text>
+          <Text mt={4} fz="sm" c="dimmed" style={{ fontVariantNumeric: "tabular-nums" }}>
             Plan {rp(event.targetBudget ?? t.projection)} · Actual {rp(t.projection)} · Terbayar {rp(t.spent)}
-          </p>
-        </div>
+          </Text>
+        </Paper>
 
         <div>
-          <h3 className="font-serif text-xl">Rangkaian aktif</h3>
-          <div className="mt-2 flex flex-col gap-2">
+          <Title order={3} fz="lg">Rangkaian aktif</Title>
+          <Stack gap="xs" mt="xs">
             {EVENT_ORDER.map((type) => {
               const ev = s.events.find((e) => e.type === type);
               if (!ev) return null;
               return (
-                <Toggle key={type} checked={ev.isActive} label={`${EVENT_META[type].emoji} ${EVENT_META[type].label}`}
+                <Toggle key={type} checked={ev.isActive} label={EVENT_META[type].label}
                   hint={ev.isActive ? undefined : "Disembunyikan, data tetap aman"}
                   onChange={(v) => dispatch({ type: "updateEvent", id: ev.id, patch: { isActive: v } })} />
               );
             })}
-          </div>
+          </Stack>
         </div>
 
-        <div className="rounded-3xl border border-dashed border-ink/20 p-4 text-sm">
-          <p className="font-medium">Zona coba-coba 🧪</p>
-          <p className="mt-1 text-ink-soft">Data masih tersimpan di browser ini saja (belum ada backend).</p>
+        <Paper p="md" radius="lg" bg="transparent" withBorder style={{ borderStyle: "dashed" }}>
+          <Text fw={500} fz="sm">Zona coba-coba</Text>
+          <Text mt={4} fz="sm" c="dimmed">Data masih tersimpan di browser ini saja (belum ada backend).</Text>
           {confirmReset ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="w-full">Semua data seserahan akan dihapus. Lanjut?</span>
+            <Group gap="xs" mt="sm">
+              <Text fz="sm" w="100%">Semua data seserahan akan dihapus. Lanjut?</Text>
               <Button onClick={() => setConfirmReset(false)}>Batal</Button>
-              <Button variant="primary" className="!bg-rose-600" onClick={() => { dispatch({ type: "resetToSetup" }); onClose(); }}>Ya, mulai dari nol</Button>
-            </div>
+              <Button variant="primary" color="red" onClick={() => { dispatch({ type: "resetToSetup" }); onClose(); }}>Ya, mulai dari nol</Button>
+            </Group>
           ) : (
-            <div className="mt-3 flex flex-wrap gap-2">
+            <Group gap="xs" mt="sm">
               <Button onClick={() => setConfirmReset(true)}>Mulai dari nol</Button>
-              <Button onClick={() => { dispatch({ type: "loadDemo" }); toast("Data contoh dimuat ✨"); onClose(); }}>Muat data contoh</Button>
-            </div>
+              <Button onClick={() => { dispatch({ type: "loadDemo" }); toast("Data contoh dimuat"); onClose(); }}>Muat data contoh</Button>
+            </Group>
           )}
-        </div>
-      </div>
+        </Paper>
+      </Stack>
     </Sheet>
   );
 }
@@ -211,42 +202,34 @@ export function ProfileSheet({ open, s, initialSide, onClose }: { open: boolean;
   const update = (patch: Partial<typeof p>) => dispatch({ type: "updateProfile", side, patch });
 
   return (
-    <Sheet open onClose={onClose} title={<>Profil <em className="text-blush-deep">ukuran</em></>} subtitle="Biar nggak salah beli 🙏"
-      footer={<Button variant="primary" className="w-full" onClick={onClose}>Selesai</Button>}>
-      <div className="flex flex-col gap-5">
+    <Sheet open onClose={onClose} title="Profil ukuran" subtitle="Biar nggak salah beli"
+      footer={<Button variant="primary" fullWidth onClick={onClose}>Selesai</Button>}>
+      <Stack gap="lg">
         <Segmented label="Penerima" value={side} onChange={setSide}
-          options={(["cpw", "cpp"] as Side[]).map((x) => ({
-            value: x,
-            label: `${x === "cpw" ? "👰" : "🤵"} ${s.profiles[x].name || SIDE_LABEL[x]}`,
-          }))} />
-        <p className="-mt-2 text-xs text-ink-soft">
+          options={(["cpw", "cpp"] as Side[]).map((x) => ({ value: x, label: s.profiles[x].name || SIDE_LABEL[x] }))} />
+        <Text fz="xs" c="dimmed" mt={-8}>
           {side === "cpw" ? "Dipakai untuk seserahan Lamaran & Hari H." : "Dipakai untuk Balasan Seserahan."}
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Nama"><input id="pf-name" className={inputCls} value={p.name} onChange={(e) => update({ name: e.target.value })} /></Field>
-          <Field label="Agama" hint="Nanti diambil dari onboarding.">
-            <select id="pf-rel" className={inputCls} value={p.religion} onChange={(e) => update({ religion: e.target.value as Religion })}>
-              {(Object.keys(RELIGION_LABEL) as Religion[]).map((r) => <option key={r} value={r}>{RELIGION_LABEL[r]}</option>)}
-            </select>
-          </Field>
-        </div>
+        </Text>
+        <SimpleGrid cols={2}>
+          <TextInput id="pf-name" label="Nama" value={p.name} onChange={(e) => update({ name: e.currentTarget.value })} />
+          <SelectField id="pf-rel" label="Agama" hint="Nanti diambil dari onboarding." value={p.religion} onChange={(v) => update({ religion: v as Religion })}
+            data={(Object.keys(RELIGION_LABEL) as Religion[]).map((r) => ({ value: r, label: RELIGION_LABEL[r] }))} />
+        </SimpleGrid>
         {NEEDS_VALIDATION.includes(p.religion) && (
-          <p className="rounded-2xl bg-butter px-3 py-2 text-xs">Saran item Prayer Set untuk agama ini masih draft.</p>
+          <Paper px="md" py="sm" radius="md" bg="beige.2"><Text fz="xs">Saran item Prayer Set untuk agama ini masih draft.</Text></Paper>
         )}
         {PROFILE_GROUPS.map((g) => (
-          <fieldset key={g.title} className="flex flex-col gap-3">
-            <legend className="mb-2 font-serif text-xl">{g.emoji} {g.title}</legend>
-            <div className="grid grid-cols-2 gap-3">
+          <Box key={g.title} component="fieldset" m={0} p={0} style={{ border: 0 }}>
+            <Title order={3} fz="lg" component="legend" mb="sm">{g.title}</Title>
+            <SimpleGrid cols={2}>
               {g.fields.map((f) => (
-                <Field key={f.key} label={f.label}>
-                  <input id={`pf-${f.key}`} className={inputCls} placeholder={f.placeholder} value={p.fields[f.key] ?? ""}
-                    onChange={(e) => update({ fields: { ...p.fields, [f.key]: e.target.value } })} />
-                </Field>
+                <TextInput key={f.key} id={`pf-${f.key}`} label={f.label} placeholder={f.placeholder} value={p.fields[f.key] ?? ""}
+                  onChange={(e) => update({ fields: { ...p.fields, [f.key]: e.currentTarget.value } })} />
               ))}
-            </div>
-          </fieldset>
+            </SimpleGrid>
+          </Box>
         ))}
-      </div>
+      </Stack>
     </Sheet>
   );
 }

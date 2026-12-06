@@ -1,0 +1,4 @@
+/* Modul Budget. Komponen & warna dari tema Mantine; di sini hanya tata letak kecil. CSS biasa berawalan bg-. */
+.bg-chev { flex: none; color: var(--mantine-color-dimmed); transition: transform 200ms ease; }
+.bg-chev[data-open] { transform: rotate(180deg); }
+.bg-acc .mantine-Accordion-item { background: var(--mantine-color-white); border-color: var(--mantine-color-beige-3); }

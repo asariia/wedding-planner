@@ -1,86 +1,224 @@
 "use client";
 
+import {
+  ActionIcon,
+  AppShell,
+  Avatar,
+  Badge,
+  Box,
+  Center,
+  Drawer,
+  Group,
+  Loader,
+  NavLink,
+  ScrollArea,
+  Stack,
+  Text,
+  Tooltip,
+  UnstyledButton,
+} from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import { IconDots, IconLogout } from "@tabler/icons-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ROLE_COLOR, ROLE_LABEL, initials, logout, useSession, type Account } from "@/lib/auth";
+import { MOBILE_ITEMS, NAV_ITEMS, isActive } from "./nav";
+import "./app-shell.css";
 
-const NAV_ITEMS = [
-  { href: "/app", label: "Home", icon: "🏠" },
-  { href: "/app/checklist", label: "Checklist", icon: "✅" },
-  { href: "/app/budget", label: "Budget", icon: "💰" },
-  { href: "/app/tamu", label: "Tamu", icon: "👥" },
-  { href: "/app/lainnya", label: "Lainnya", icon: "⋯" },
-];
+function ProfileAvatar({ account, size }: { account: Account; size: number }) {
+  return (
+    <Avatar size={size} radius="xl" color={ROLE_COLOR[account.role]} variant="filled" className="ws-avatar">
+      {initials(account.name)}
+    </Avatar>
+  );
+}
 
-const SIDEBAR_ITEMS = [
-  { href: "/app", label: "Dashboard", icon: "🏠" },
-  { href: "/app/checklist", label: "Checklist", icon: "✅" },
-  { href: "/app/budget", label: "Budget Planner", icon: "💰" },
-  { href: "/app/vendor", label: "Vendor Hub", icon: "🏪" },
-  { href: "/app/tamu", label: "Guest List", icon: "👥" },
-  { href: "/app/administrasi", label: "Administrasi", icon: "📋" },
-  { href: "/app/pre-wedding", label: "Pre-Wedding", icon: "📸" },
-  { href: "/app/seserahan", label: "Seserahan", icon: "🎁" },
-  { href: "/app/self-care", label: "Self-care", icon: "💆" },
-  { href: "/app/hari-h", label: "Hari H", icon: "💍" },
-  { href: "/app/pengaturan", label: "Pengaturan", icon: "⚙️" },
-];
+function Sidebar({ account, pathname }: { account: Account; pathname: string }) {
+  // Menu yang diklik langsung dianggap aktif (tab mulai meluncur) tanpa menunggu halaman selesai dimuat.
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
+  const activeHref = pending && pending.from === pathname ? pending.href : NAV_ITEMS.find((i) => isActive(pathname, i.href))?.href;
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useRef<HTMLDivElement>(null);
+
+  // Posisikan "tab" beige di belakang menu aktif; perpindahannya dianimasikan lewat CSS transition.
+  useLayoutEffect(() => {
+    const ind = indicatorRef.current;
+    const el = navRef.current?.querySelector<HTMLElement>("[data-active]");
+    if (!ind) return;
+    if (!el) {
+      ind.dataset.hidden = "true";
+      return;
+    }
+    delete ind.dataset.hidden;
+    ind.style.transform = `translateY(${el.offsetTop}px)`;
+    ind.style.height = `${el.offsetHeight}px`;
+    // Posisi pertama langsung, tanpa animasi; setelah itu baru meluncur.
+    if (!ind.dataset.ready) requestAnimationFrame(() => (ind.dataset.ready = "true"));
+  }, [activeHref]);
 
   return (
-    <div className="flex h-full min-h-screen bg-background">
-      {/* Sidebar - desktop */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-border bg-card">
-        <div className="px-6 py-5 border-b border-border">
-          <h1 className="font-serif text-xl text-ink">💍 Wedding Planner</h1>
-        </div>
-        <nav className="flex-1 overflow-y-auto py-4 px-3">
-          {SIDEBAR_ITEMS.map((item) => {
-            const isActive = pathname === item.href;
-            return (
+    <>
+      <Stack align="center" gap={4} px="xs" pt="lg" pb={0}>
+        <ProfileAvatar account={account} size={56} />
+        <Text fw={600} fz="sm" c="forest.8" ta="center" lh={1.2} mt={6} ff="heading">{account.nickname}</Text>
+        <Text fz={10} c="forest.8" ta="center" lh={1.25} opacity={0.8}>{ROLE_LABEL[account.role]}</Text>
+      </Stack>
+
+      <AppShell.Section grow component={ScrollArea} scrollbarSize={4} type="hover">
+        <nav aria-label="Navigasi utama" className="ws-nav" ref={navRef}>
+          <div className="ws-indicator" ref={indicatorRef} aria-hidden="true" />
+          {NAV_ITEMS.map((item) => {
+            const active = item.href === activeHref;
+            const content = (
+              <>
+                <span className="ws-icon"><item.icon size={20} stroke={1.7} /></span>
+                <span className="ws-label">{item.label}</span>
+              </>
+            );
+            return item.soon ? (
+              <Tooltip key={item.href} label="Segera hadir" position="right" withArrow>
+                <span className="ws-item" data-soon aria-disabled="true">{content}</span>
+              </Tooltip>
+            ) : (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm mb-0.5 transition-colors ${
-                  isActive
-                    ? "bg-blush-light text-ink font-medium"
-                    : "text-ink-light hover:bg-blush-light/50 hover:text-ink"
-                }`}
+                className="ws-item"
+                data-active={active || undefined}
+                aria-current={isActive(pathname, item.href) ? "page" : undefined}
+                onClick={() => setPending({ href: item.href, from: pathname })}
               >
-                <span className="text-base">{item.icon}</span>
-                {item.label}
+                {content}
               </Link>
             );
           })}
         </nav>
-      </aside>
+      </AppShell.Section>
 
-      {/* Main content */}
-      <main className="flex-1 lg:pl-64 pb-20 lg:pb-0">
-        {children}
-      </main>
+      <AppShell.Section py="md">
+        <Center>
+          <Tooltip label="Keluar" position="right" withArrow>
+            <ActionIcon variant="subtle" color="forest.8" size="lg" radius="md" onClick={logout} aria-label="Keluar">
+              <IconLogout size={20} stroke={1.7} />
+            </ActionIcon>
+          </Tooltip>
+        </Center>
+      </AppShell.Section>
+    </>
+  );
+}
 
-      {/* Bottom nav - mobile */}
-      <nav className="fixed bottom-0 inset-x-0 lg:hidden bg-card border-t border-border z-50">
-        <div className="flex justify-around items-center h-16">
-          {NAV_ITEMS.map((item) => {
-            const isActive = pathname === item.href || (item.href !== "/app" && pathname.startsWith(item.href));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex flex-col items-center gap-0.5 px-2 py-1 min-w-[56px] ${
-                  isActive ? "text-ink" : "text-ink-lighter"
-                }`}
-              >
-                <span className="text-xl">{item.icon}</span>
-                <span className="text-[10px] font-medium">{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
+function MobileBar({ account }: { account: Account }) {
+  return (
+    <Group className="ws-topbar" hiddenFrom="sm" gap="sm" wrap="nowrap">
+      <ProfileAvatar account={account} size={36} />
+      <div style={{ minWidth: 0 }}>
+        <Text fw={600} fz="sm" c="forest.8" lh={1.2} ff="heading">{account.nickname}</Text>
+        <Text fz="xs" c="forest.8" lh={1.2} opacity={0.8}>{ROLE_LABEL[account.role]}</Text>
+      </div>
+    </Group>
+  );
+}
+
+function BottomNav({ pathname, onMore }: { pathname: string; onMore: () => void }) {
+  return (
+    <Box component="nav" aria-label="Navigasi" className="ws-bottom" hiddenFrom="sm">
+      {MOBILE_ITEMS.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <UnstyledButton key={item.href} component={Link} href={item.href} className="ws-bitem" data-active={active || undefined} aria-current={active ? "page" : undefined}>
+            <item.icon size={22} stroke={1.7} />
+            <span>{item.short}</span>
+          </UnstyledButton>
+        );
+      })}
+      <UnstyledButton className="ws-bitem" onClick={onMore}>
+        <IconDots size={22} stroke={1.7} />
+        <span>Lainnya</span>
+      </UnstyledButton>
+    </Box>
+  );
+}
+
+function MoreDrawer({ opened, onClose, pathname, account }: { opened: boolean; onClose: () => void; pathname: string; account: Account }) {
+  return (
+    <Drawer opened={opened} onClose={onClose} position="bottom" size="auto" radius="lg" title="Semua menu" hiddenFrom="sm">
+      <Stack gap={4} pb="md">
+        {NAV_ITEMS.map((item) =>
+          item.soon ? (
+            <NavLink
+              key={item.href}
+              label={item.label}
+              leftSection={<item.icon size={20} stroke={1.7} />}
+              rightSection={<Badge size="xs" variant="light" color="gray">Segera</Badge>}
+              disabled
+              style={{ borderRadius: 10 }}
+            />
+          ) : (
+            <NavLink
+              key={item.href}
+              component={Link}
+              href={item.href}
+              label={item.label}
+              leftSection={<item.icon size={20} stroke={1.7} />}
+              active={isActive(pathname, item.href)}
+              onClick={onClose}
+              variant="light"
+              color="moss"
+              style={{ borderRadius: 10 }}
+            />
+          ),
+        )}
+        <NavLink
+          component="button"
+          label="Keluar"
+          description={`Masuk sebagai ${account.name}`}
+          leftSection={<IconLogout size={20} stroke={1.7} />}
+          onClick={logout}
+          c="red.8"
+          mt="sm"
+          style={{ borderRadius: 10 }}
+        />
+      </Stack>
+    </Drawer>
+  );
+}
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const session = useSession();
+  const [moreOpened, more] = useDisclosure(false);
+
+  // Belum login → ke halaman login.
+  useEffect(() => {
+    if (session === null) router.replace("/login");
+  }, [session, router]);
+
+  if (!session) {
+    return (
+      <Center mih="100vh" bg="#fdfcf5">
+        <Loader color="forest" aria-label="Memuat" />
+      </Center>
+    );
+  }
+
+  return (
+    <AppShell navbar={{ width: 112, breakpoint: "sm", collapsed: { mobile: true } }} padding={0} withBorder={false}>
+      <AppShell.Navbar className="ws-sidebar">
+        <Sidebar account={session} pathname={pathname} />
+      </AppShell.Navbar>
+
+      <AppShell.Main className="ws-main">
+        <MobileBar account={session} />
+        {/* key = pathname → tiap pindah halaman, konten di-mount ulang dan animasi masuk diputar lagi. */}
+        <div key={pathname} className="ws-page">{children}</div>
+      </AppShell.Main>
+
+      <BottomNav pathname={pathname} onMore={more.open} />
+      <MoreDrawer opened={moreOpened} onClose={more.close} pathname={pathname} account={session} />
+    </AppShell>
   );
 }

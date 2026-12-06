@@ -1,0 +1,27 @@
+/* Modul Pre-Wedding. Komponen & warna dari tema Mantine; di sini hanya tata letak kecil. CSS biasa berawalan pw-. */
+
+.pw-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.pw-dot-sm { width: 9px; height: 9px; }
+
+.pw-row {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  background: var(--mantine-color-white);
+  border: 1px solid var(--mantine-color-beige-3);
+  border-radius: var(--mantine-radius-lg);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.pw-row:hover { border-color: var(--mantine-color-moss-5); transform: translateY(-1px); }
+.pw-row:focus-visible { outline: 2px solid var(--mantine-color-forest-8); outline-offset: 2px; }
+
+.pw-acc .mantine-Accordion-item { background: var(--mantine-color-white); border-color: var(--mantine-color-beige-3); }
+
+.pw-toast { position: fixed; left: 0; right: 0; bottom: 96px; z-index: 500; display: flex; justify-content: center; pointer-events: none; animation: pw-pop 240ms ease-out; }
+@media (min-width: 48em) { .pw-toast { bottom: 32px; } }
+@keyframes pw-pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 30em) {
+  .pw-hero { flex-direction: column; align-items: center !important; text-align: center; }
+}

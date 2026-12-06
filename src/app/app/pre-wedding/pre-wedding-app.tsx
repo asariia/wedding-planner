@@ -1,5 +1,38 @@
 "use client";
 
+import {
+  Accordion,
+  Anchor,
+  Badge,
+  Box,
+  Button,
+  Card,
+  Chip,
+  Group,
+  Paper,
+  Progress,
+  RingProgress,
+  ScrollArea,
+  SegmentedControl,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Textarea,
+  ThemeIcon,
+  Title,
+  UnstyledButton,
+} from "@mantine/core";
+import {
+  IconAlertTriangle,
+  IconArrowLeft,
+  IconBulb,
+  IconExternalLink,
+  IconMessageCircle,
+  IconStar,
+  IconCamera,
+  type Icon,
+} from "@tabler/icons-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatRupiah } from "@/lib/format";
@@ -17,27 +50,27 @@ import {
   type Pay,
   type Status,
 } from "./data";
+import { EVENT_ICON } from "./icons";
+import "./pre-wedding.css";
 
 const TOTAL_TARGET = 24; // contoh: total kebutuhan di mockup. Nanti dihitung dari daftar sungguhan.
 const BASE_DONE = 2; // contoh: kebutuhan lain yang sudah selesai di luar data contoh ini.
 
-const DOT_CLASS: Record<DotState, string> = {
-  todo: "bg-ink-lighter/60",
-  go: "bg-warning",
-  ok: "bg-success",
+const DOT_COLOR: Record<DotState, string> = {
+  todo: "var(--mantine-color-gray-5)",
+  go: "var(--mantine-color-rosy-4)",
+  ok: "var(--mantine-color-moss-6)",
+};
+const DOT_LABEL: Record<DotState, string> = { todo: "Belum mulai", go: "Berjalan", ok: "Selesai dan lunas" };
+
+const REMINDER_STYLE: Record<"ask" | "warn" | "tip", { icon: Icon; label: string; bg: string }> = {
+  ask: { icon: IconMessageCircle, label: "Tanyakan", bg: "midnight.0" },
+  warn: { icon: IconAlertTriangle, label: "Hati-hati", bg: "rosy.0" },
+  tip: { icon: IconBulb, label: "Tips", bg: "beige.2" },
 };
 
-const REMINDER_STYLE = {
-  ask: { icon: "💬", label: "Tanyakan", cls: "bg-lilac-light" },
-  warn: { icon: "⚠️", label: "Hati-hati", cls: "bg-butter-light" },
-  tip: { icon: "💡", label: "Tips", cls: "bg-sage-light" },
-} as const;
-
-const chip = "inline-flex min-h-11 items-center rounded-xl border px-3.5 text-sm transition-colors";
-
 function Dot({ state }: { state: DotState }) {
-  const label = { todo: "Belum mulai", go: "Berjalan", ok: "Selesai dan lunas" }[state];
-  return <span role="img" aria-label={label} className={`inline-block size-3.5 shrink-0 rounded-full ${DOT_CLASS[state]}`} />;
+  return <span role="img" aria-label={DOT_LABEL[state]} className="pw-dot" style={{ background: DOT_COLOR[state] }} />;
 }
 
 function hLabel(d: number | null) {
@@ -90,7 +123,7 @@ export default function PreWeddingApp() {
 
   function markDone(n: Need) {
     update(n.id, { status: "selesai", daysLeft: null });
-    setToast(`Hore! ${doneCount + 1} kebutuhan beres 🎉`);
+    setToast(`Hore! ${doneCount + 1} kebutuhan beres`);
     setTimeout(() => setToast(null), 2200);
   }
 
@@ -101,201 +134,183 @@ export default function PreWeddingApp() {
   }
 
   if (open) {
-    return (
-      <Detail
-        need={open}
-        onBack={() => setOpenId(null)}
-        onChange={(patch) => update(open.id, patch)}
-        onDone={() => markDone(open)}
-      />
-    );
+    return <Detail need={open} onBack={() => setOpenId(null)} onChange={(patch) => update(open.id, patch)} onDone={() => markDone(open)} />;
   }
 
   const groups = EVENTS.filter((e) => visible.some((n) => n.event === e.id));
+  const pct = Math.round((doneCount / TOTAL_TARGET) * 100);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-16 pt-6">
-      {/* Hero */}
-      <section className="flex flex-col items-center gap-5 rounded-3xl bg-gradient-to-br from-blush to-butter p-5 text-center sm:flex-row sm:text-left">
-        <div
-          className="grid size-26 shrink-0 place-items-center rounded-full"
-          style={{ background: `conic-gradient(var(--color-blush-deep) ${Math.round((doneCount / TOTAL_TARGET) * 100)}%, rgba(255,255,255,.7) 0)` }}
-        >
-          <div className="grid size-20 place-items-center rounded-full bg-card leading-tight">
-            <span>
-              <b className="font-serif text-2xl font-normal">{doneCount}</b>
-              <br />
-              <small className="text-[11px] text-ink-light">dari {TOTAL_TARGET}</small>
-            </span>
-          </div>
+    <Box p={{ base: "md", sm: "xl" }} maw={900}>
+      <Stack gap="lg">
+        <div>
+          <Text className="eyebrow">Menuju hari H</Text>
+          <Title order={1} fz={{ base: 30, sm: 40 }} fw={300} lts="-0.01em">Pre-Wedding</Title>
+          <Text c="dimmed" mt={4}>{answers.agama.concat(answers.adat).join(" + ")} · {answers.guests} tamu · {answers.city}</Text>
         </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="font-serif text-2xl">Pre-Wedding Checklist</h1>
-          <p className="text-sm text-ink-light">
-            {answers.agama.concat(answers.adat).join(" + ")} · {answers.guests} tamu · {answers.city}
-          </p>
-          {budget > 0 && (
-            <>
-              <div className="my-2.5 h-2 overflow-hidden rounded-full bg-white/75">
-                <div className="h-full rounded-full bg-blush-deep" style={{ width: `${Math.min(100, (totalEstimate / budget) * 100)}%` }} />
-              </div>
-              <p className="text-sm text-ink-light">
-                Estimasi {formatRupiah(totalEstimate)} dari budget {formatRupiah(budget)}
-              </p>
-            </>
-          )}
-          <p className="mt-2 text-sm">
-            {doneCount} kebutuhan beres, tinggal {TOTAL_TARGET - doneCount} lagi 🎉
-          </p>
-        </div>
-      </section>
 
-      <p className="mt-3 rounded-xl bg-butter-light px-3 py-2 text-xs text-ink-light">
-        Data contoh. Belum tersimpan dan belum terhubung ke database.{" "}
-        <Link href="/app/pre-wedding/referensi" className="font-medium underline">
-          Buka Referensi
-        </Link>
-      </p>
+        {/* Ringkasan */}
+        <Card>
+          <Group gap="xl" wrap="nowrap" className="pw-hero">
+            <RingProgress
+              size={128}
+              thickness={11}
+              roundCaps={pct > 0}
+              rootColor="beige.3"
+              sections={[{ value: pct, color: "forest" }]}
+              aria-label={`${doneCount} dari ${TOTAL_TARGET} kebutuhan selesai`}
+              label={
+                <Stack gap={0} align="center">
+                  <Text fz={26} ff="heading" c="forest.8" lh={1.1}>{doneCount}</Text>
+                  <Text fz="xs" c="dimmed">dari {TOTAL_TARGET}</Text>
+                </Stack>
+              }
+            />
+            <Stack gap={6} style={{ flex: 1, minWidth: 0 }}>
+              <Text fz="lg" ff="heading" c="forest.8">{doneCount} kebutuhan beres, tinggal {TOTAL_TARGET - doneCount} lagi</Text>
+              {budget > 0 && (
+                <>
+                  <Progress value={Math.min(100, (totalEstimate / budget) * 100)} color="rosy" size="md" radius="xl" aria-label="Estimasi terhadap budget" />
+                  <Text fz="sm" c="dimmed">Estimasi {formatRupiah(totalEstimate)} dari budget {formatRupiah(budget)}</Text>
+                </>
+              )}
+            </Stack>
+          </Group>
+        </Card>
 
-      {/* Minggu ini */}
-      {weekItems.length > 0 && (
+        <Paper px="md" py="xs" radius="md" bg="beige.2">
+          <Text fz="xs" c="forest.8">
+            Data contoh. Belum tersimpan dan belum terhubung ke database.{" "}
+            <Anchor component={Link} href="/app/pre-wedding/referensi" fz="xs" fw={600} c="forest.8" underline="always">Buka Referensi</Anchor>
+          </Text>
+        </Paper>
+
+        {/* Minggu ini */}
+        {weekItems.length > 0 && (
+          <section>
+            <Group justify="space-between" align="baseline" mb="sm">
+              <Title order={2} fz="lg">Minggu ini</Title>
+              <Text fz="xs" c="dimmed">{weekItems.length} terdekat</Text>
+            </Group>
+            <Stack gap="xs">
+              {weekItems.map((n) => <Row key={n.id} need={n} onOpen={() => setOpenId(n.id)} />)}
+            </Stack>
+          </section>
+        )}
+
+        {/* Semua kebutuhan */}
         <section>
-          <div className="mb-2.5 mt-6 flex items-baseline justify-between">
-            <h2 className="font-serif text-xl">Minggu ini</h2>
-            <span className="text-xs text-ink-light">{weekItems.length} terdekat</span>
-          </div>
-          <div className="grid gap-2">
-            {weekItems.map((n) => (
-              <Row key={n.id} need={n} onOpen={() => setOpenId(n.id)} />
+          <Group justify="space-between" align="center" mb="xs" gap="sm">
+            <Title order={2} fz="lg">Semua kebutuhan</Title>
+            <SegmentedControl
+              value={view}
+              onChange={(v) => setView(v as "kartu" | "tabel")}
+              aria-label="Pilihan tampilan"
+              radius="xl"
+              color="forest"
+              data={[{ value: "kartu", label: "Kartu" }, { value: "tabel", label: "Tabel" }]}
+            />
+          </Group>
+          <Group gap="md" mb="sm" fz="xs" c="dimmed">
+            {(["todo", "go", "ok"] as DotState[]).map((d) => (
+              <Group key={d} gap={6}><span className="pw-dot pw-dot-sm" style={{ background: DOT_COLOR[d] }} />{DOT_LABEL[d]}</Group>
             ))}
-          </div>
+          </Group>
+
+          {view === "kartu" ? (
+            <Accordion multiple defaultValue={groups[0] ? [groups[0].id] : []} variant="separated" radius="lg" className="pw-acc">
+              {groups.map((g) => {
+                const list = visible.filter((n) => n.event === g.id);
+                const done = list.filter((n) => n.status === "selesai").length;
+                const GIcon = EVENT_ICON[g.id] ?? IconCamera;
+                const adat = list.find((n) => n.adat)?.adat;
+                return (
+                  <Accordion.Item key={g.id} value={g.id}>
+                    <Accordion.Control icon={<GIcon size={20} stroke={1.5} color="var(--mantine-color-moss-8)" />}>
+                      <Group justify="space-between" gap="xs" pr="xs" wrap="nowrap">
+                        <Text fw={500} ff="heading" c="forest.8">{g.label}</Text>
+                        <Group gap="xs" wrap="nowrap">
+                          {adat && <Badge variant="light" color="midnight" visibleFrom="xs">Karena adat {adat}</Badge>}
+                          <Text fz="sm" c="dimmed">{done}/{list.length}</Text>
+                        </Group>
+                      </Group>
+                    </Accordion.Control>
+                    <Accordion.Panel>
+                      <Stack gap="xs">{list.map((n) => <Row key={n.id} need={n} onOpen={() => setOpenId(n.id)} />)}</Stack>
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                );
+              })}
+            </Accordion>
+          ) : (
+            <Card p={0}>
+              <ScrollArea>
+                <Table miw={700} verticalSpacing="sm" highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Kebutuhan</Table.Th>
+                      <Table.Th>Cari di</Table.Th>
+                      <Table.Th>Status</Table.Th>
+                      <Table.Th ta="right">Estimasi</Table.Th>
+                      <Table.Th ta="right">Terbayar</Table.Th>
+                      <Table.Th>Deadline</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {groups.map((g) => (
+                      <TableGroup key={g.id} title={g.label} rows={visible.filter((n) => n.event === g.id)} onOpen={setOpenId} />
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </ScrollArea>
+            </Card>
+          )}
         </section>
-      )}
+      </Stack>
 
-      {/* Semua kebutuhan */}
-      <div className="mb-1 mt-6 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-serif text-xl">Semua kebutuhan</h2>
-        <div className="inline-flex overflow-hidden rounded-xl border border-border bg-card" role="group" aria-label="Pilihan tampilan">
-          {(["kartu", "tabel"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setView(v)}
-              aria-pressed={view === v}
-              className={`min-h-11 px-4 text-sm ${view === v ? "bg-blush font-semibold" : ""}`}
-            >
-              {v === "kartu" ? "Kartu" : "Tabel"}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="mb-2 flex flex-wrap gap-3.5 text-xs text-ink-light">
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-ink-lighter/60" />Belum mulai</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-warning" />Berjalan</span>
-        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-success" />Selesai &amp; lunas</span>
-      </div>
-
-      {view === "kartu" ? (
-        groups.map((g, i) => {
-          const list = visible.filter((n) => n.event === g.id);
-          const done = list.filter((n) => n.status === "selesai").length;
-          return (
-            <details key={g.id} className="group mt-3" open={i === 0}>
-              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-1 py-2 [&::-webkit-details-marker]:hidden">
-                <h3 className="flex-1 font-serif text-xl">
-                  {g.emoji} {g.label}
-                </h3>
-                {list.some((n) => n.adat) && (
-                  <span className="rounded-full bg-lilac px-2.5 py-0.5 text-xs">Karena adat {list.find((n) => n.adat)?.adat}</span>
-                )}
-                <span className="text-sm text-ink-light">
-                  {done}/{list.length}
-                </span>
-                <span aria-hidden className="text-ink-light -rotate-90 transition-transform group-open:rotate-0">▾</span>
-              </summary>
-              <div className="grid gap-2">
-                {list.map((n) => (
-                  <Row key={n.id} need={n} onOpen={() => setOpenId(n.id)} />
-                ))}
-              </div>
-            </details>
-          );
-        })
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full min-w-[700px] border-collapse text-sm">
-            <thead>
-              <tr className="bg-cream text-left text-xs text-ink-light">
-                <th className="px-3 py-2.5">Kebutuhan</th>
-                <th className="px-3 py-2.5">Cari di</th>
-                <th className="px-3 py-2.5">Status</th>
-                <th className="px-3 py-2.5 text-right">Estimasi</th>
-                <th className="px-3 py-2.5 text-right">Terbayar</th>
-                <th className="px-3 py-2.5">Deadline</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((g) => (
-                <TableGroup key={g.id} title={`${g.emoji} ${g.label}`} rows={visible.filter((n) => n.event === g.id)} onOpen={setOpenId} />
-              ))}
-            </tbody>
-          </table>
+      {toast && (
+        <div className="pw-toast" role="status">
+          <Paper shadow="md" radius="xl" px="lg" py={10} bg="forest.8" c="beige.2" fz="sm">{toast}</Paper>
         </div>
       )}
-
-      <div
-        role="status"
-        className={`fixed bottom-24 left-1/2 max-w-[90vw] -translate-x-1/2 rounded-2xl bg-ink px-5 py-3 text-center text-sm text-white transition-all duration-300 lg:bottom-8 ${
-          toast ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-5 opacity-0"
-        }`}
-      >
-        {toast}
-      </div>
-    </div>
+    </Box>
   );
 }
 
 function Row({ need, onOpen }: { need: Need; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 text-left hover:bg-blush-light/40"
-    >
-      <Dot state={dotState(need)} />
-      <span className="min-w-0 flex-1 truncate font-semibold">{need.name}</span>
-      <span className="whitespace-nowrap text-right text-sm">
-        {formatRupiah(need.estimate)}
-        <small className="block text-xs text-ink-light">{need.pay === "lunas" ? "Lunas" : hLabel(need.daysLeft)}</small>
-      </span>
-    </button>
+    <UnstyledButton onClick={onOpen} className="pw-row">
+      <Group gap="md" wrap="nowrap">
+        <Dot state={dotState(need)} />
+        <Text fw={500} truncate style={{ flex: 1, minWidth: 0 }}>{need.name}</Text>
+        <Text ta="right" fz="sm" style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+          {formatRupiah(need.estimate)}
+          <Text span display="block" fz="xs" c="dimmed">{need.pay === "lunas" ? "Lunas" : hLabel(need.daysLeft)}</Text>
+        </Text>
+      </Group>
+    </UnstyledButton>
   );
 }
 
 function TableGroup({ title, rows, onOpen }: { title: string; rows: Need[]; onOpen: (id: string) => void }) {
   return (
     <>
-      <tr>
-        <td colSpan={6} className="bg-lilac px-3 py-2 font-serif text-base">
-          {title}
-        </td>
-      </tr>
+      <Table.Tr>
+        <Table.Td colSpan={6} bg="beige.1"><Text fw={500} ff="heading" c="forest.8">{title}</Text></Table.Td>
+      </Table.Tr>
       {rows.map((n) => (
-        <tr key={n.id} className="border-t border-border">
-          <td className="px-3 py-3">
-            <button type="button" onClick={() => onOpen(n.id)} className="flex items-center gap-2 text-left font-semibold">
-              <Dot state={dotState(n)} />
-              {n.name}
-            </button>
-          </td>
-          <td className="px-3 py-3">{n.searchIn}</td>
-          <td className="px-3 py-3">
-            {STATUS_LABEL[n.status]} · {PAY_LABEL[n.pay]}
-          </td>
-          <td className="whitespace-nowrap px-3 py-3 text-right">{formatRupiah(n.estimate)}</td>
-          <td className="whitespace-nowrap px-3 py-3 text-right">{formatRupiah(n.paid)}</td>
-          <td className="px-3 py-3">{hLabel(n.daysLeft)}</td>
-        </tr>
+        <Table.Tr key={n.id}>
+          <Table.Td>
+            <UnstyledButton onClick={() => onOpen(n.id)}>
+              <Group gap="xs" wrap="nowrap"><Dot state={dotState(n)} /><Text fw={500} fz="sm">{n.name}</Text></Group>
+            </UnstyledButton>
+          </Table.Td>
+          <Table.Td>{n.searchIn}</Table.Td>
+          <Table.Td>{STATUS_LABEL[n.status]} · {PAY_LABEL[n.pay]}</Table.Td>
+          <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>{formatRupiah(n.estimate)}</Table.Td>
+          <Table.Td ta="right" style={{ whiteSpace: "nowrap" }}>{formatRupiah(n.paid)}</Table.Td>
+          <Table.Td>{hLabel(n.daysLeft)}</Table.Td>
+        </Table.Tr>
       ))}
     </>
   );
@@ -314,226 +329,198 @@ function Detail({
 }) {
   const event = EVENTS.find((e) => e.id === need.event);
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-16 pt-6">
-      <button type="button" onClick={onBack} className="min-h-11 text-sm text-ink-light">
-        ← {event?.emoji} {event?.label}
-      </button>
-      <h1 className="mt-1 font-serif text-3xl">{need.name}</h1>
-      <p className="mb-4 mt-2 flex items-center gap-2 text-sm">
-        <Dot state={dotState(need)} />
-        {STATUS_LABEL[need.status]} · {PAY_LABEL[need.pay]} · {hLabel(need.daysLeft)}
-      </p>
-
-      <section className="rounded-2xl border border-border bg-card p-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm text-ink-light">Estimasi</span>
-          <b className="font-serif text-2xl font-normal">{formatRupiah(need.estimate)}</b>
+    <Box p={{ base: "md", sm: "xl" }} maw={820}>
+      <Stack gap="lg">
+        <div>
+          <Button variant="subtle" color="forest" leftSection={<IconArrowLeft size={16} />} onClick={onBack} px={0} mb="xs">{event?.label}</Button>
+          <Title order={1} fz={{ base: 28, sm: 36 }} fw={300} lts="-0.01em">{need.name}</Title>
+          <Group gap="xs" mt="xs" fz="sm">
+            <Dot state={dotState(need)} />
+            <Text fz="sm">{STATUS_LABEL[need.status]} · {PAY_LABEL[need.pay]} · {hLabel(need.daysLeft)}</Text>
+          </Group>
         </div>
-        <p className="text-xs text-ink-light">Kisaran contoh. Angka asli menyusul setelah data default disiapkan tim.</p>
 
-        <fieldset className="mt-4">
-          <legend className="mb-2 font-semibold">Status</legend>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={need.status === s}
-                onClick={() => onChange({ status: s })}
-                className={`${chip} ${need.status === s ? "border-blush-deep bg-blush" : "border-border bg-card"}`}
-              >
-                {STATUS_LABEL[s]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <Card>
+          <Group justify="space-between" align="baseline" gap="xs">
+            <Text fz="sm" c="dimmed">Estimasi</Text>
+            <Text fz={26} ff="heading" c="forest.8" style={{ fontVariantNumeric: "tabular-nums" }}>{formatRupiah(need.estimate)}</Text>
+          </Group>
+          <Text fz="xs" c="dimmed">Kisaran contoh. Angka asli menyusul setelah data default disiapkan tim.</Text>
 
-        <fieldset className="mt-4">
-          <legend className="mb-2 font-semibold">Pembayaran</legend>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(PAY_LABEL) as Pay[]).map((p) => (
-              <button
-                key={p}
-                type="button"
-                aria-pressed={need.pay === p}
-                onClick={() => onChange({ pay: p, paid: p === "lunas" ? need.estimate : p === "belum" ? 0 : need.paid })}
-                className={`${chip} ${need.pay === p ? "border-blush-deep bg-blush" : "border-border bg-card"}`}
-              >
-                {PAY_LABEL[p]}
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-sm text-ink-light">Terbayar: {formatRupiah(need.paid)}</p>
-        </fieldset>
-
-        {need.status !== "selesai" && (
-          <button type="button" onClick={onDone} className="mt-4 min-h-11 rounded-xl bg-blush-deep px-5 font-medium text-white">
-            Tandai selesai
-          </button>
-        )}
-      </section>
-
-      <div className="mb-2.5 mt-6 flex items-baseline justify-between">
-        <h2 className="font-serif text-xl">Cari di mana?</h2>
-        <span className="text-xs text-ink-light">Jenis: {need.searchIn}</span>
-      </div>
-      {need.recs.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-ink-light">Belum ada rekomendasi untuk kebutuhan ini.</p>
-      ) : (
-        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
-          {need.recs.map((r) => (
-            <div key={r.name} className="grid w-56 shrink-0 snap-start gap-2 rounded-2xl border border-border bg-card p-3.5">
-              <span className={`grid size-11 place-items-center rounded-full text-xl ${r.source === "kamu" ? "bg-butter" : "bg-lilac"}`}>
-                {r.source === "kamu" ? "⭐" : "📷"}
-              </span>
-              <div>
-                <b className="block">{r.name}</b>
-                <span className="text-xs text-ink-light">
-                  {r.source === "tim" ? "Rekomendasi tim" : "Disimpan kamu"} · {r.platform}
-                </span>
-              </div>
-              <a href={r.url} target="_blank" rel="noreferrer" className="grid min-h-10 place-items-center rounded-xl bg-blush-deep text-sm text-white">
-                Buka {r.platform}
-              </a>
+          <Stack gap="lg" mt="lg">
+            <div>
+              <Text fw={500} fz="sm" mb="xs">Status</Text>
+              <Chip.Group multiple={false} value={need.status} onChange={(v) => onChange({ status: v as Status })}>
+                <Group gap={8}>
+                  {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
+                    <Chip key={s} value={s} variant="outline" color="forest" radius="xl">{STATUS_LABEL[s]}</Chip>
+                  ))}
+                </Group>
+              </Chip.Group>
             </div>
-          ))}
-        </div>
-      )}
+            <div>
+              <Text fw={500} fz="sm" mb="xs">Pembayaran</Text>
+              <Chip.Group
+                multiple={false}
+                value={need.pay}
+                onChange={(v) => {
+                  const p = v as Pay;
+                  onChange({ pay: p, paid: p === "lunas" ? need.estimate : p === "belum" ? 0 : need.paid });
+                }}
+              >
+                <Group gap={8}>
+                  {(Object.keys(PAY_LABEL) as Pay[]).map((p) => (
+                    <Chip key={p} value={p} variant="outline" color="forest" radius="xl">{PAY_LABEL[p]}</Chip>
+                  ))}
+                </Group>
+              </Chip.Group>
+              <Text mt="xs" fz="sm" c="dimmed">Terbayar: {formatRupiah(need.paid)}</Text>
+            </div>
+            {need.status !== "selesai" && (
+              <Box><Button onClick={onDone}>Tandai selesai</Button></Box>
+            )}
+          </Stack>
+        </Card>
 
-      {need.reminders.length > 0 && (
-        <>
-          <h2 className="mb-2.5 mt-6 font-serif text-xl">Pengingat untuk kebutuhan ini</h2>
-          <div className="grid gap-2">
-            {need.reminders.map((r) => {
-              const s = REMINDER_STYLE[r.kind];
-              return (
-                <div key={r.text} className={`flex items-start gap-3 rounded-2xl px-3.5 py-3 text-sm ${s.cls}`}>
-                  <span aria-hidden className="text-lg leading-snug">{s.icon}</span>
-                  <div>
-                    <b className="mb-0.5 block text-xs uppercase tracking-wide">{s.label}</b>
-                    {r.text}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {need.guide && (
-            <Link href={`/app/pre-wedding/referensi/${need.guide}`} className="inline-flex min-h-11 items-center text-sm text-blush-deep">
-              Baca panduan lengkap →
-            </Link>
+        <section>
+          <Group justify="space-between" align="baseline" mb="sm">
+            <Title order={2} fz="lg">Cari di mana?</Title>
+            <Text fz="xs" c="dimmed">Jenis: {need.searchIn}</Text>
+          </Group>
+          {need.recs.length === 0 ? (
+            <Paper p="md" radius="lg" bg="transparent" withBorder style={{ borderStyle: "dashed" }}>
+              <Text fz="sm" c="dimmed">Belum ada rekomendasi untuk kebutuhan ini.</Text>
+            </Paper>
+          ) : (
+            <ScrollArea type="never">
+              <Group gap="md" wrap="nowrap" align="stretch">
+                {need.recs.map((r) => (
+                  <Card key={r.name} w={230} p="md" style={{ flex: "none" }}>
+                    <Stack gap="sm" h="100%">
+                      <ThemeIcon size={40} radius="xl" variant="light" color={r.source === "kamu" ? "beige" : "midnight"}>
+                        {r.source === "kamu" ? <IconStar size={20} stroke={1.5} /> : <IconCamera size={20} stroke={1.5} />}
+                      </ThemeIcon>
+                      <div>
+                        <Text fw={500}>{r.name}</Text>
+                        <Text fz="xs" c="dimmed">{r.source === "tim" ? "Rekomendasi tim" : "Disimpan kamu"} · {r.platform}</Text>
+                      </div>
+                      <Button component="a" href={r.url} target="_blank" rel="noreferrer" mt="auto" rightSection={<IconExternalLink size={14} />} size="sm">
+                        Buka {r.platform}
+                      </Button>
+                    </Stack>
+                  </Card>
+                ))}
+              </Group>
+            </ScrollArea>
           )}
-        </>
-      )}
+        </section>
 
-      <section className="mt-4 rounded-2xl border border-border bg-card p-4">
-        <label htmlFor="catatan" className="font-serif text-xl">
-          Catatan kamu
-        </label>
-        <textarea
-          id="catatan"
-          value={need.note}
-          onChange={(e) => onChange({ note: e.target.value })}
-          placeholder="Tulis catatanmu sendiri di sini"
-          rows={3}
-          className="mt-2 w-full rounded-xl border border-border bg-card p-3 text-sm"
-        />
-      </section>
-    </div>
+        {need.reminders.length > 0 && (
+          <section>
+            <Title order={2} fz="lg" mb="sm">Pengingat untuk kebutuhan ini</Title>
+            <Stack gap="xs">
+              {need.reminders.map((r) => {
+                const s = REMINDER_STYLE[r.kind];
+                return (
+                  <Paper key={r.text} px="md" py="sm" radius="md" bg={s.bg}>
+                    <Group gap="sm" wrap="nowrap" align="flex-start">
+                      <s.icon size={20} stroke={1.5} color="var(--mantine-color-forest-8)" style={{ flex: "none", marginTop: 2 }} />
+                      <div>
+                        <Text className="eyebrow" c="forest.8" mb={2}>{s.label}</Text>
+                        <Text fz="sm" c="forest.8">{r.text}</Text>
+                      </div>
+                    </Group>
+                  </Paper>
+                );
+              })}
+            </Stack>
+            {need.guide && (
+              <Anchor component={Link} href={`/app/pre-wedding/referensi/${need.guide}`} fz="sm" c="rosy.8" mt="sm" display="inline-block">
+                Baca panduan lengkap →
+              </Anchor>
+            )}
+          </section>
+        )}
+
+        <Card>
+          <Textarea
+            label="Catatan kamu"
+            labelProps={{ fz: "lg", ff: "heading", c: "forest.8", fw: 500 }}
+            value={need.note}
+            onChange={(e) => onChange({ note: e.currentTarget.value })}
+            placeholder="Tulis catatanmu sendiri di sini"
+            autosize
+            minRows={3}
+          />
+        </Card>
+      </Stack>
+    </Box>
   );
 }
 
-function Setup({
-  answers,
-  setAnswers,
-  onDone,
-}: {
-  answers: Answers;
-  setAnswers: (a: Answers) => void;
-  onDone: () => void;
-}) {
-  const toggle = <T extends string>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const field = "min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base";
+function Setup({ answers, setAnswers, onDone }: { answers: Answers; setAnswers: (a: Answers) => void; onDone: () => void }) {
   const valid = answers.events.length > 0 && answers.agama.length > 0 && Number(answers.guests) > 0 && answers.city.trim() !== "";
 
   return (
-    <div className="mx-auto max-w-xl px-4 pb-16 pt-6">
-      <div className="rounded-3xl border border-border bg-card p-5">
-        <h1 className="font-serif text-3xl">Ceritakan rencana pernikahanmu</h1>
-        <p className="mt-1.5 text-sm text-ink-light">Jawabanmu dipakai untuk menyusun daftar kebutuhan yang cocok. Semuanya bisa diubah nanti.</p>
+    <Box p={{ base: "md", sm: "xl" }} maw={680}>
+      <Text className="eyebrow">Mulai dari sini</Text>
+      <Title order={1} fz={{ base: 28, sm: 36 }} fw={300} lts="-0.01em">Ceritakan rencana pernikahanmu</Title>
+      <Text c="dimmed" mt={4} mb="lg">Jawabanmu dipakai untuk menyusun daftar kebutuhan yang cocok. Semuanya bisa diubah nanti.</Text>
 
-        <fieldset className="mt-5">
-          <legend className="mb-2 font-semibold">1. Acara apa saja yang akan diadakan? <span className="font-normal text-ink-light">(pilih beberapa)</span></legend>
-          <div className="flex flex-wrap gap-2">
-            {EVENTS.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                aria-pressed={answers.events.includes(e.id)}
-                onClick={() => setAnswers({ ...answers, events: toggle(answers.events, e.id) })}
-                className={`${chip} ${answers.events.includes(e.id) ? "border-blush-deep bg-blush" : "border-border bg-card"}`}
-              >
-                {e.emoji} {e.label}
-              </button>
-            ))}
+      <Card>
+        <Stack gap="xl">
+          <div>
+            <Text fw={500} mb="xs">1. Acara apa saja yang akan diadakan? <Text span c="dimmed" fw={400}>(pilih beberapa)</Text></Text>
+            <Chip.Group multiple value={answers.events} onChange={(v) => setAnswers({ ...answers, events: v as EventId[] })}>
+              <Group gap={8}>
+                {EVENTS.map((e) => {
+                  const EIcon = EVENT_ICON[e.id] ?? IconCamera;
+                  return (
+                    <Chip key={e.id} value={e.id} variant="outline" color="forest" radius="xl" icon={<EIcon size={14} />}>{e.label}</Chip>
+                  );
+                })}
+              </Group>
+            </Chip.Group>
           </div>
-        </fieldset>
 
-        <fieldset className="mt-5">
-          <legend className="mb-2 font-semibold">2. Agama dan adat <span className="font-normal text-ink-light">(boleh lebih dari satu)</span></legend>
-          <div className="flex flex-wrap gap-2">
-            {AGAMA.map((a) => (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={answers.agama.includes(a)}
-                onClick={() => setAnswers({ ...answers, agama: toggle(answers.agama, a) })}
-                className={`${chip} ${answers.agama.includes(a) ? "border-blush-deep bg-blush" : "border-border bg-card"}`}
-              >
-                {a}
-              </button>
-            ))}
+          <div>
+            <Text fw={500} mb="xs">2. Agama dan adat <Text span c="dimmed" fw={400}>(boleh lebih dari satu)</Text></Text>
+            <Chip.Group multiple value={answers.agama} onChange={(v) => setAnswers({ ...answers, agama: v })}>
+              <Group gap={8}>{AGAMA.map((a) => <Chip key={a} value={a} variant="outline" color="forest" radius="xl">{a}</Chip>)}</Group>
+            </Chip.Group>
+            <Chip.Group multiple value={answers.adat} onChange={(v) => setAnswers({ ...answers, adat: v })}>
+              <Group gap={8} mt="xs">{ADAT.map((a) => <Chip key={a} value={a} variant="outline" color="forest" radius="xl">{a}</Chip>)}</Group>
+            </Chip.Group>
           </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {ADAT.map((a) => (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={answers.adat.includes(a)}
-                onClick={() => setAnswers({ ...answers, adat: toggle(answers.adat, a) })}
-                className={`${chip} ${answers.adat.includes(a) ? "border-blush-deep bg-blush" : "border-border bg-card"}`}
-              >
-                {a}
-              </button>
-            ))}
-          </div>
-        </fieldset>
 
-        <div className="mt-5">
-          <label htmlFor="guests" className="mb-2 block font-semibold">3. Perkiraan jumlah tamu</label>
-          <input id="guests" inputMode="numeric" className={field} value={answers.guests} onChange={(e) => setAnswers({ ...answers, guests: e.target.value.replace(/\D/g, "") })} />
-        </div>
-        <div className="mt-5">
-          <label htmlFor="budget" className="mb-2 block font-semibold">4. Total budget (Rp) <span className="font-normal text-ink-light">(boleh dilewati)</span></label>
-          <input id="budget" inputMode="numeric" className={field} value={answers.budget} onChange={(e) => setAnswers({ ...answers, budget: e.target.value.replace(/\D/g, "") })} />
-        </div>
-        <div className="mt-5">
-          <label htmlFor="city" className="mb-2 block font-semibold">5. Kota atau daerah</label>
-          <input id="city" className={field} value={answers.city} onChange={(e) => setAnswers({ ...answers, city: e.target.value })} />
-        </div>
-        <div className="mt-5">
-          <label htmlFor="date" className="mb-2 block font-semibold">6. Tanggal pernikahan <span className="font-normal text-ink-light">(kosongkan bila belum tahu)</span></label>
-          <input id="date" type="date" className={`${field} max-w-56`} value={answers.date} onChange={(e) => setAnswers({ ...answers, date: e.target.value })} />
-        </div>
+          <TextInput id="guests" label="3. Perkiraan jumlah tamu" inputMode="numeric" value={answers.guests} onChange={(e) => setAnswers({ ...answers, guests: e.currentTarget.value.replace(/\D/g, "") })} />
+          <TextInput
+            id="budget"
+            label="4. Total budget (Rp)"
+            description="Boleh dilewati."
+            inputWrapperOrder={["label", "input", "description"]}
+            inputMode="numeric"
+            leftSection={<Text fz="sm" c="dimmed">Rp</Text>}
+            leftSectionWidth={40}
+            value={answers.budget}
+            onChange={(e) => setAnswers({ ...answers, budget: e.currentTarget.value.replace(/\D/g, "") })}
+          />
+          <TextInput id="city" label="5. Kota atau daerah" value={answers.city} onChange={(e) => setAnswers({ ...answers, city: e.currentTarget.value })} />
+          <TextInput
+            id="date"
+            type="date"
+            label="6. Tanggal pernikahan"
+            description="Kosongkan bila belum tahu."
+            inputWrapperOrder={["label", "input", "description"]}
+            maw={240}
+            value={answers.date}
+            onChange={(e) => setAnswers({ ...answers, date: e.currentTarget.value })}
+          />
 
-        <button
-          type="button"
-          disabled={!valid}
-          onClick={onDone}
-          className="mt-6 min-h-11 w-full rounded-xl bg-blush-deep px-5 font-medium text-white disabled:opacity-50"
-        >
-          Susun daftar saya
-        </button>
-      </div>
-    </div>
+          <Button size="md" fullWidth disabled={!valid} onClick={onDone}>Susun daftar saya</Button>
+        </Stack>
+      </Card>
+    </Box>
   );
 }
+

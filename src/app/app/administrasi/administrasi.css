@@ -1,52 +1,55 @@
-/* Token warna lokal modul Administrasi.
-   Sementara dipakai sampai design system (fitur/fondasi) tersedia di globals.css;
-   nilainya mengikuti palet blush / butter / sage / lilac + ink dari SPEC §9. */
-.adm {
-  --adm-bg: #fbf7f4;
-  --adm-surface: #ffffff;
-  --adm-ink: #2b2430;
-  --adm-ink-soft: #6b6272;
-  --adm-line: #eadfdc;
-  --adm-blush: #f6d9de;
-  --adm-butter: #f7e8b8;
-  --adm-sage: #cfe3d0;
-  --adm-sage-strong: #3f7a4f;
-  --adm-lilac: #e3dcf3;
-  --adm-accent: #a1415a;
-  background: var(--adm-bg);
-  color: var(--adm-ink);
+/* Modul Administrasi. Warna & komponen dari tema Mantine (src/theme.ts);
+   di sini hanya tata letak baris dokumen + animasi kecil. CSS biasa berawalan adm-. */
+
+/* Baris dokumen: bertumpuk di HP, 3 kolom (dokumen · diurus di · status) di desktop. */
+.adm-row {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--mantine-color-beige-3);
+  transition: background 150ms ease;
+}
+.adm-row:hover { background: var(--mantine-color-beige-0); }
+.adm-head { display: none; }
+@media (min-width: 62em) {
+  .adm-row {
+    grid-template-columns: minmax(0, 1fr) 170px 240px;
+    align-items: center;
+    padding: 10px 24px;
+  }
+  .adm-head {
+    display: grid;
+    padding-block: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mantine-color-dimmed);
+  }
+  .adm-head:hover { background: none; }
 }
 
-@media (prefers-color-scheme: dark) {
-  .adm {
-    --adm-bg: #17131a;
-    --adm-surface: #211b25;
-    --adm-ink: #f3ecf4;
-    --adm-ink-soft: #b6aabb;
-    --adm-line: #3a303f;
-    --adm-blush: #4a2a35;
-    --adm-butter: #4a4125;
-    --adm-sage: #2b4332;
-    --adm-sage-strong: #8fd0a1;
-    --adm-lilac: #3a3350;
-    --adm-accent: #f0a3b8;
-  }
+.adm-status { width: 100%; }
+
+.adm-chevron { transition: transform 250ms ease; color: var(--mantine-color-forest-8); flex: none; }
+.adm-chevron[data-collapsed] { transform: rotate(-90deg); }
+
+/* Tab tampilan: label dua baris, tinggi cukup untuk jari. */
+.adm-views { background: var(--mantine-color-white); border: 1px solid var(--mantine-color-beige-3); }
+.adm-views .mantine-SegmentedControl-label { white-space: normal; }
+
+.adm-profile .mantine-Accordion-item { background: var(--mantine-color-white); border-color: var(--mantine-color-default-border); }
+
+@media (max-width: 30em) {
+  .adm-summary { flex-direction: column; align-items: stretch !important; }
+  .adm-summary > :first-child { align-self: center; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .adm-pop {
-    animation: adm-pop 0.5s ease-out;
-  }
+  .adm-pop { animation: adm-pop 0.5s ease-out; }
 }
-
 @keyframes adm-pop {
-  0% {
-    transform: scale(0.96);
-  }
-  60% {
-    transform: scale(1.02);
-  }
-  100% {
-    transform: scale(1);
-  }
+  0% { transform: scale(0.96); }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); }
 }

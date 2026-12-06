@@ -2,33 +2,41 @@
 
 /* Design tokens — dipakai semua modul. Ubah di sini, bukan hardcode di komponen. */
 @theme {
-  --color-cream: #fff8f1;
-  --color-ink: #1e1b2e;
-  --color-ink-soft: #5b5670;
-  --color-blush: #ffd6e0;
-  --color-blush-deep: #ff7aa2;
-  --color-butter: #fff1b8;
-  --color-sage: #cfe3c9;
-  --color-lilac: #e3dcff;
+  /* Palet: Dark green #0A3323 · Moss #839958 · Beige #F7F4D5 · Rosy brown #D3968C · Midnight green #105666.
+     Nama token lama dipertahankan supaya modul yang masih Tailwind ikut berubah. Sumber utama: src/theme.ts (Mantine). */
+  --color-forest: #0a3323;
+  --color-moss: #839958;
+  --color-moss-light: #e4ebd6;
+  --color-beige: #f7f4d5;
+  --color-rosy: #d3968c;
+  --color-midnight: #105666;
 
-  /* Token tambahan dari Budget Planner (M3) */
-  --color-background: #fff8f1;
-  --color-foreground: #1e1b2e;
-  --color-blush-light: #fbe8e8;
-  --color-butter-light: #fdf6e3;
-  --color-sage-light: #e2f0e9;
-  --color-lilac-light: #ede5f3;
-  --color-ink-light: #6b6560;
-  --color-ink-lighter: #a39e98;
-  --color-border: #e8e2dc;
+  --color-cream: #fdfcf5;
+  --color-ink: #0a3323;
+  --color-ink-soft: #4d5f55;
+  --color-blush: #ebc6bf;
+  --color-blush-deep: #c87f73;
+  --color-butter: #f6e7b0;
+  --color-sage: #cad8b0;
+  --color-lilac: #c6e3e8;
+
+  --color-background: #fdfcf5;
+  --color-foreground: #0a3323;
+  --color-blush-light: #fbf1ef;
+  --color-butter-light: #fbf6df;
+  --color-sage-light: #e4ebd6;
+  --color-lilac-light: #e6f4f6;
+  --color-ink-light: #56675d;
+  --color-ink-lighter: #93a097;
+  --color-border: #e3dfc3;
   --color-card: #ffffff;
-  --color-danger: #e25c5c;
-  --color-success: #5dae8b;
-  --color-warning: #e2a84b;
+  --color-danger: #c2493d;
+  --color-success: #4f7a3a;
+  --color-warning: #c98a2b;
 
-  --font-sans: var(--font-geist-sans);
-  --font-serif: var(--font-instrument-serif);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-open-sans), system-ui, sans-serif;
+  --font-serif: var(--font-poppins), system-ui, sans-serif;
+  --font-heading: var(--font-poppins), system-ui, sans-serif;
 
   --animate-marquee: marquee 28s linear infinite;
   --animate-float: float 6s ease-in-out infinite;
@@ -48,7 +56,7 @@ html {
 }
 
 body {
-  background: var(--color-cream);
+  background: #fdfcf5;
   color: var(--color-ink);
 }
 
@@ -57,4 +65,13 @@ body {
     animation: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Tipografi bersama: label kecil kapital di atas judul. */
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mantine-color-moss-8);
 }

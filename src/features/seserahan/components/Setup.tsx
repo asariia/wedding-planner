@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import { Box, Card, Checkbox, Group, Paper, SimpleGrid, Stack, Text, TextInput, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
+import { IconCheck } from "@tabler/icons-react";
 import { useState } from "react";
 import { dispatch, type SetupInput } from "../store";
 import { rp } from "../logic";
-import { CATEGORY_EMOJI, DECOR_MODE_LABEL, EVENT_META, EVENT_ORDER, RELIGION_LABEL } from "../constants";
+import { CATEGORY_ICON, DECOR_MODE_LABEL, EVENT_META, EVENT_ORDER, RELIGION_LABEL } from "../constants";
 import { NEEDS_VALIDATION, templateFor } from "../templates";
 import type { DecorMode, EventType, Religion, SeserahanState, Side } from "../types";
-import { Button, Field, MoneyInput, Segmented, inputCls, toast } from "./ui";
+import { Button, Field, MoneyInput, Segmented, SelectField, toast } from "./ui";
 
 interface EvCfg {
   on: boolean;
@@ -52,57 +53,52 @@ export function SetupScreen({ state }: { state: SeserahanState }) {
       })),
     };
     dispatch({ type: "setup", input });
-    toast("Seserahan siap di-track! 🎉");
+    toast("Seserahan siap di-track!");
   }
 
   return (
-    <div className="min-h-dvh pb-32">
-      <div className="mx-auto max-w-3xl px-4 pt-8 md:px-6 md:pt-12">
-        <Link href="/" className="text-sm text-ink-soft hover:text-ink">← Beranda</Link>
-        <p className="mt-6 text-5xl" aria-hidden>🎁</p>
-        <h1 className="mt-3 font-serif text-5xl leading-none md:text-6xl">
-          Yuk, siapin <em className="text-blush-deep">seserahan</em>
-        </h1>
-        <p className="mt-3 max-w-xl text-ink-soft">Kurang dari 2 menit. Semua bisa diubah nanti, jadi santai aja.</p>
+    <Box p={{ base: "md", sm: "xl" }} pb={120} maw={820}>
+      <Text className="eyebrow">Mulai dari sini</Text>
+      <Title order={1} fz={{ base: 30, sm: 40 }} fw={300} lts="-0.01em">Siapkan seserahan</Title>
+      <Text c="dimmed" mt={4} maw={560}>Kurang dari 2 menit. Semua bisa diubah nanti, jadi santai aja.</Text>
 
-        {/* 1. Rangkaian */}
-        <Step n={1} title="Rangkaian apa aja?">
-          <div className="grid gap-3 sm:grid-cols-3">
-            {EVENT_ORDER.map((t) => {
-              const m = EVENT_META[t];
-              const on = cfg[t].on;
+      {/* 1. Rangkaian */}
+      <Step n={1} title="Rangkaian apa aja?">
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+          {EVENT_ORDER.map((t) => {
+            const m = EVENT_META[t];
+            const on = cfg[t].on;
+            return (
+              <UnstyledButton key={t} aria-pressed={on} onClick={() => set(t, { on: !on })} display="block">
+                <Card className="ss-card" data-active={on || undefined} p="lg" h="100%" bg={on ? `${m.color}.0` : undefined}>
+                  <Group justify="space-between" mb="md">
+                    <ThemeIcon size={40} radius="md" variant="light" color={m.color}><m.icon size={22} stroke={1.5} /></ThemeIcon>
+                    <ThemeIcon size={24} radius="xl" variant={on ? "filled" : "outline"} color="forest" aria-hidden>{on ? <IconCheck size={14} /> : null}</ThemeIcon>
+                  </Group>
+                  <Text fz="lg" fw={500} ff="heading" c="forest.8" lh={1.2}>{m.short}</Text>
+                  <Text fz="xs" c="dimmed" mt={2}>{m.from} → {m.to}</Text>
+                </Card>
+              </UnstyledButton>
+            );
+          })}
+        </SimpleGrid>
+      </Step>
+
+      {/* 2. Detail per rangkaian */}
+      {selected.length > 0 && (
+        <Step n={2} title="Detail tiap rangkaian">
+          <Stack gap="md">
+            {selected.map((t) => {
+              const c = cfg[t];
               return (
-                <button key={t} type="button" aria-pressed={on} onClick={() => set(t, { on: !on })}
-                  className={`flex flex-col gap-2 rounded-3xl border p-4 text-left transition ${on ? `${m.bg} border-ink shadow-[4px_4px_0_0_var(--color-ink)]` : "border-ink/10 bg-white hover:-translate-y-0.5"}`}>
-                  <span className="flex items-center justify-between text-2xl">
-                    <span aria-hidden>{m.emoji}</span>
-                    <span className={`grid size-6 place-items-center rounded-full text-xs ${on ? "bg-ink text-cream" : "border border-ink/20"}`}>{on ? "✓" : ""}</span>
-                  </span>
-                  <span className="font-serif text-2xl leading-none">{m.short}</span>
-                  <span className="text-xs text-ink-soft">{m.from} → {m.to}</span>
-                </button>
-              );
-            })}
-          </div>
-        </Step>
-
-        {/* 2. Detail per rangkaian */}
-        {selected.length > 0 && (
-          <Step n={2} title="Detail tiap rangkaian">
-            <div className="flex flex-col gap-4">
-              {selected.map((t) => {
-                const c = cfg[t];
-                return (
-                  <div key={t} className="flex flex-col gap-4 rounded-3xl bg-white p-4 md:p-5">
-                    <p className="font-serif text-2xl">{EVENT_META[t].emoji} {EVENT_META[t].label}</p>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="Tanggal" hint={t === "lamaran" ? "Nanti otomatis dari menu Lamaran." : "Nanti otomatis dari tanggal nikah."}>
-                        <input id={`su-date-${t}`} type="date" className={inputCls} value={c.date} onChange={(e) => set(t, { date: e.target.value })} />
-                      </Field>
-                      <Field label="Target budget (opsional)">
-                        <MoneyInput id={`su-target-${t}`} value={c.target} onChange={(v) => set(t, { target: v })} />
-                      </Field>
-                    </div>
+                <Card key={t}>
+                  <Title order={3} fz="lg" mb="md">{EVENT_META[t].label}</Title>
+                  <Stack gap="md">
+                    <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                      <TextInput id={`su-date-${t}`} label="Tanggal" type="date" value={c.date} onChange={(e) => set(t, { date: e.currentTarget.value })}
+                        description={t === "lamaran" ? "Nanti otomatis dari menu Lamaran." : "Nanti otomatis dari tanggal nikah."} inputWrapperOrder={["label", "input", "description"]} />
+                      <MoneyInput id={`su-target-${t}`} label="Target budget (opsional)" value={c.target} onChange={(v) => set(t, { target: v })} />
+                    </SimpleGrid>
                     <Field label="Jumlah box / nampan">
                       <Segmented label="Jumlah box" value={String(c.boxCount)} onChange={(v) => set(t, { boxCount: Number(v) })}
                         options={[...new Set([...BOX_CHOICES, c.boxCount])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: n === 0 ? "Tanpa box / belum tahu" : `${n} box` }))} />
@@ -113,101 +109,109 @@ export function SetupScreen({ state }: { state: SeserahanState }) {
                           options={(["paket", "per_box", "diy", "belum"] as DecorMode[]).map((m) => ({ value: m, label: DECOR_MODE_LABEL[m] }))} />
                       </Field>
                     )}
-                  </div>
-                );
-              })}
-            </div>
-          </Step>
-        )}
+                  </Stack>
+                </Card>
+              );
+            })}
+          </Stack>
+        </Step>
+      )}
 
-        {/* 3. Penerima */}
-        {selected.length > 0 && (
-          <Step n={3} title="Siapa penerimanya?" sub="Isi Prayer Set ngikutin agama penerima, jadi pasangan beda agama juga aman 🤝">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(["cpw", "cpp"] as Side[]).filter((x) => sides.has(x)).map((x) => (
-                <div key={x} className={`flex flex-col gap-3 rounded-3xl p-4 ${x === "cpw" ? "bg-blush" : "bg-lilac"}`}>
-                  <p className="text-sm font-medium">{x === "cpw" ? "👰 Calon pengantin wanita" : "🤵 Calon pengantin pria"}</p>
-                  <Field label="Nama">
-                    <input id={`su-name-${x}`} className={inputCls} value={names[x]} onChange={(e) => setNames((n) => ({ ...n, [x]: e.target.value }))} />
-                  </Field>
-                  <Field label="Agama">
-                    <select id={`su-rel-${x}`} className={inputCls} value={religion[x]} onChange={(e) => setReligion((r) => ({ ...r, [x]: e.target.value as Religion }))}>
-                      {(Object.keys(RELIGION_LABEL) as Religion[]).map((r) => <option key={r} value={r}>{RELIGION_LABEL[r]}</option>)}
-                    </select>
-                  </Field>
-                </div>
-              ))}
-            </div>
-          </Step>
-        )}
+      {/* 3. Penerima */}
+      {selected.length > 0 && (
+        <Step n={3} title="Siapa penerimanya?" sub="Isi Prayer Set ngikutin agama penerima, jadi pasangan beda agama juga aman.">
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+            {(["cpw", "cpp"] as Side[]).filter((x) => sides.has(x)).map((x) => (
+              <Card key={x} bg={x === "cpw" ? "rosy.0" : "midnight.0"}>
+                <Stack gap="md">
+                  <Text fw={500} ff="heading" c="forest.8">{x === "cpw" ? "Calon pengantin wanita" : "Calon pengantin pria"}</Text>
+                  <TextInput id={`su-name-${x}`} label="Nama" value={names[x]} onChange={(e) => setNames((n) => ({ ...n, [x]: e.currentTarget.value }))} />
+                  <SelectField id={`su-rel-${x}`} label="Agama" value={religion[x]} onChange={(v) => setReligion((r) => ({ ...r, [x]: v as Religion }))}
+                    data={(Object.keys(RELIGION_LABEL) as Religion[]).map((r) => ({ value: r, label: RELIGION_LABEL[r] }))} />
+                </Stack>
+              </Card>
+            ))}
+          </SimpleGrid>
+        </Step>
+      )}
 
-        {/* 4. Template */}
-        {selected.length > 0 && (
-          <Step n={4} title="Mulai dari template" sub="Buang centang yang nggak perlu. Harga = estimasi awal, bisa diubah.">
-            <div className="flex flex-col gap-4">
-              {selected.map((t) => {
-                const tpl = templateFor(t, religion.cpw, religion.cpp);
-                const included = tpl.filter((x) => !excluded.has(`${t}:${x.category}|${x.name}`));
-                const total = included.reduce((s, x) => s + x.qty * x.est, 0);
-                const rel = religion[EVENT_META[t].side];
-                return (
-                  <div key={t} className="rounded-3xl bg-white p-4 md:p-5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="font-serif text-2xl">{EVENT_META[t].short}</p>
-                      <p className="text-sm text-ink-soft tabular-nums">{included.length} item · ±{rp(total)}</p>
-                    </div>
-                    {t !== "lamaran" && rel === "tidak_diisi" && (
-                      <p className="mt-2 rounded-2xl bg-butter px-3 py-2 text-xs">Agama penerima belum diisi, jadi Prayer Set kosong dulu.</p>
-                    )}
-                    {t !== "lamaran" && NEEDS_VALIDATION.includes(rel) && (
-                      <p className="mt-2 rounded-2xl bg-butter px-3 py-2 text-xs">Saran Prayer Set untuk {RELIGION_LABEL[rel]} masih draft, cek lagi ya.</p>
-                    )}
-                    <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
-                      {tpl.map((x) => {
-                        const k = `${t}:${x.category}|${x.name}`;
-                        const on = !excluded.has(k);
-                        return (
-                          <li key={k}>
-                            <label className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2 text-sm transition ${on ? "border-ink/10 bg-cream" : "border-transparent opacity-50"}`}>
-                              <input type="checkbox" className="size-4 accent-[var(--color-ink)]" checked={on}
-                                onChange={() => setExcluded((e) => { const n = new Set(e); if (on) n.add(k); else n.delete(k); return n; })} />
-                              <span aria-hidden>{CATEGORY_EMOJI[x.category] ?? "✨"}</span>
-                              <span className="min-w-0 flex-1 truncate">{x.name}{x.qty > 1 ? ` ×${x.qty}` : ""}</span>
-                              <span className="text-xs text-ink-soft tabular-nums">{rp(x.est * x.qty)}</span>
-                            </label>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
-          </Step>
-        )}
+      {/* 4. Template */}
+      {selected.length > 0 && (
+        <Step n={4} title="Mulai dari template" sub="Buang centang yang nggak perlu. Harga = estimasi awal, bisa diubah.">
+          <Stack gap="md">
+            {selected.map((t) => {
+              const tpl = templateFor(t, religion.cpw, religion.cpp);
+              const included = tpl.filter((x) => !excluded.has(`${t}:${x.category}|${x.name}`));
+              const total = included.reduce((s, x) => s + x.qty * x.est, 0);
+              const rel = religion[EVENT_META[t].side];
+              return (
+                <Card key={t}>
+                  <Group justify="space-between" align="baseline" gap="xs">
+                    <Title order={3} fz="lg">{EVENT_META[t].short}</Title>
+                    <Text fz="sm" c="dimmed" style={{ fontVariantNumeric: "tabular-nums" }}>{included.length} item · ±{rp(total)}</Text>
+                  </Group>
+                  {t !== "lamaran" && rel === "tidak_diisi" && (
+                    <Paper mt="sm" px="md" py="xs" radius="md" bg="beige.2"><Text fz="xs">Agama penerima belum diisi, jadi Prayer Set kosong dulu.</Text></Paper>
+                  )}
+                  {t !== "lamaran" && NEEDS_VALIDATION.includes(rel) && (
+                    <Paper mt="sm" px="md" py="xs" radius="md" bg="beige.2"><Text fz="xs">Saran Prayer Set untuk {RELIGION_LABEL[rel]} masih draft, cek lagi ya.</Text></Paper>
+                  )}
+                  <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={8} mt="md" component="ul" m={0} p={0} style={{ listStyle: "none" }}>
+                    {tpl.map((x) => {
+                      const k = `${t}:${x.category}|${x.name}`;
+                      const on = !excluded.has(k);
+                      const CatIcon = CATEGORY_ICON[x.category] ?? CATEGORY_ICON.Lainnya;
+                      return (
+                        <li key={k}>
+                          <Paper withBorder radius="md" px="sm" py={8} bg={on ? "beige.0" : "transparent"} style={{ opacity: on ? 1 : 0.5 }}>
+                            <Checkbox
+                              color="forest"
+                              checked={on}
+                              onChange={() => setExcluded((e) => { const n = new Set(e); if (on) n.add(k); else n.delete(k); return n; })}
+                              label={
+                                <Group gap={8} wrap="nowrap" justify="space-between" w="100%">
+                                  <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}>
+                                    <CatIcon size={15} color="var(--mantine-color-moss-8)" style={{ flex: "none" }} />
+                                    <Text fz="sm" truncate>{x.name}{x.qty > 1 ? ` ×${x.qty}` : ""}</Text>
+                                  </Group>
+                                  <Text fz="xs" c="dimmed" style={{ fontVariantNumeric: "tabular-nums", flex: "none" }}>{rp(x.est * x.qty)}</Text>
+                                </Group>
+                              }
+                              styles={{ body: { alignItems: "center" }, labelWrapper: { flex: 1, minWidth: 0 }, label: { width: "100%" } }}
+                            />
+                          </Paper>
+                        </li>
+                      );
+                    })}
+                  </SimpleGrid>
+                </Card>
+              );
+            })}
+          </Stack>
+        </Step>
+      )}
+
+      <div className="ss-setup-bar">
+        <Group justify="space-between" gap="sm" maw={820} mx="auto">
+          <Button onClick={() => { dispatch({ type: "loadDemo" }); toast("Data contoh dimuat"); }}>Pakai data contoh aja</Button>
+          <Button variant="primary" disabled={!selected.length} onClick={submit}>Bikin seserahan</Button>
+        </Group>
       </div>
-
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-ink/5 bg-cream/90 px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
-          <Button onClick={() => { dispatch({ type: "loadDemo" }); toast("Data contoh dimuat ✨"); }}>Pakai data contoh aja</Button>
-          <Button variant="primary" disabled={!selected.length} onClick={submit}>Bikin seserahan 🎁</Button>
-        </div>
-      </div>
-    </div>
+    </Box>
   );
 }
 
 function Step({ n, title, sub, children }: { n: number; title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <section className="mt-10">
-      <div className="mb-4 flex items-start gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink font-serif text-lg text-cream">{n}</span>
+    <Box component="section" mt={40}>
+      <Group gap="md" mb="md" align="flex-start" wrap="nowrap">
+        <ThemeIcon size={32} radius="xl" color="forest" ff="heading">{n}</ThemeIcon>
         <div>
-          <h2 className="font-serif text-3xl leading-tight">{title}</h2>
-          {sub && <p className="mt-0.5 text-sm text-ink-soft">{sub}</p>}
+          <Title order={2} fz="xl">{title}</Title>
+          {sub && <Text fz="sm" c="dimmed" mt={2}>{sub}</Text>}
         </div>
-      </div>
+      </Group>
       {children}
-    </section>
+    </Box>
   );
 }

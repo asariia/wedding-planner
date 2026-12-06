@@ -1,15 +1,30 @@
 "use client";
 
+import { Badge, Box, Card, Group, Paper, Progress, SimpleGrid, Stack, Text, ThemeIcon, Title, UnstyledButton } from "@mantine/core";
+import {
+  IconCheck,
+  IconEyeOff,
+  IconInbox,
+  IconPackage,
+  IconShoppingCart,
+  IconTruckDelivery,
+  IconUserQuestion,
+  IconCar,
+  IconWand,
+  IconPlus,
+} from "@tabler/icons-react";
 import { dispatch } from "../store";
 import { isVisibleTo, itemStatus } from "../logic";
 import { DECOR_STATUS_LABEL } from "../constants";
 import type { Member, SeserahanBox, SeserahanEvent, SeserahanItem } from "../types";
-import { Button, toast } from "./ui";
+import { Button, SelectField, toast } from "./ui";
 
-const DECOR_STYLE = {
-  belum: "bg-ink/5 text-ink-soft",
-  proses: "bg-butter",
-  siap: "bg-sage",
+const DECOR_COLOR = { belum: "gray", proses: "beige", siap: "moss" } as const;
+
+const STATUS_ICON = {
+  siap: <IconCheck size={15} color="var(--mantine-color-moss-7)" />,
+  diterima: <IconInbox size={15} color="var(--mantine-color-midnight-6)" />,
+  dibeli: <IconTruckDelivery size={15} color="var(--mantine-color-beige-8)" />,
 } as const;
 
 export function BoxBoard({
@@ -26,120 +41,128 @@ export function BoxBoard({
 
   if (!boxes.length) {
     return (
-      <div className="rounded-3xl bg-white p-10 text-center">
-        <p className="text-4xl">📦</p>
-        <p className="mt-2 font-serif text-2xl">Rangkaian ini belum pakai box</p>
-        <p className="mt-1 text-sm text-ink-soft">Item langsung dianggap &quot;Siap&quot; begitu diterima. Mau pakai box?</p>
-        <Button variant="primary" className="mt-4" onClick={() => dispatch({ type: "addBox", eventId: event.id })}>+ Tambah box pertama</Button>
-      </div>
+      <Card ta="center" py={48}>
+        <ThemeIcon size={56} radius="xl" variant="light" color="gray" mx="auto"><IconPackage size={28} stroke={1.4} /></ThemeIcon>
+        <Title order={2} fz="xl" mt="md">Rangkaian ini belum pakai box</Title>
+        <Text fz="sm" c="dimmed" mt={4}>Item langsung dianggap &quot;Siap&quot; begitu diterima. Mau pakai box?</Text>
+        <Box mt="lg">
+          <Button variant="primary" leftSection={<IconPlus size={16} />} onClick={() => dispatch({ type: "addBox", eventId: event.id })}>Tambah box pertama</Button>
+        </Box>
+      </Card>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => dispatch({ type: "addBox", eventId: event.id })}>+ Box</Button>
+    <Stack gap="md">
+      <Group gap="sm">
+        <Button leftSection={<IconPlus size={16} />} onClick={() => dispatch({ type: "addBox", eventId: event.id })}>Box</Button>
         {loose.length > 0 && (
           <Button
             variant="soft"
+            leftSection={<IconWand size={16} />}
             onClick={() => {
               dispatch({ type: "autoAssign", eventId: event.id });
-              toast(`${loose.length} item dibagi ke box per kategori ✨`);
+              toast(`${loose.length} item dibagi ke box per kategori`);
             }}
           >
-            🪄 Bagi otomatis per kategori
+            Bagi otomatis per kategori
           </Button>
         )}
-        <span className="text-xs text-ink-soft">{boxes.length} box · biasanya ganjil (5, 7, 9, 11)</span>
-      </div>
+        <Text fz="xs" c="dimmed">{boxes.length} box · biasanya ganjil (5, 7, 9, 11)</Text>
+      </Group>
 
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="md" component="ul" m={0} p={0} style={{ listStyle: "none" }}>
         {boxes.map((b) => {
           const inside = items.filter((i) => i.boxId === b.id);
           const ready = inside.filter((i) => itemStatus(i, true).key === "siap").length;
           const pct = inside.length ? (ready / inside.length) * 100 : 0;
           return (
             <li key={b.id}>
-              <article className={`flex h-full flex-col gap-3 rounded-3xl border bg-white p-4 transition ${b.decorStatus === "siap" ? "border-ink shadow-[3px_3px_0_0_var(--color-ink)]" : "border-ink/5"}`}>
-                <button type="button" onClick={() => onOpenBox(b.id)} className="flex items-start justify-between gap-2 text-left">
-                  <span>
-                    <span className="block font-serif text-2xl leading-none">{b.name}</span>
-                    <span className="mt-1 block text-xs text-ink-soft">
-                      {inside.length ? `${ready}/${inside.length} item siap` : "Kosong"}
-                    </span>
-                  </span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${DECOR_STYLE[b.decorStatus]}`}>
-                    {DECOR_STATUS_LABEL[b.decorStatus]}
-                  </span>
-                </button>
-                <div className="h-1.5 overflow-hidden rounded-full bg-ink/5" aria-hidden>
-                  <div className="h-full rounded-full bg-ink transition-all" style={{ width: `${pct}%` }} />
-                </div>
-                {inside.length ? (
-                  <ul className="flex flex-col gap-1 text-sm">
-                    {inside.map((it) => {
-                      const st = itemStatus(it, true).key;
-                      const show = isVisibleTo(it, viewer);
-                      return (
-                        <li key={it.id}>
-                          <button
-                            type="button"
-                            disabled={!show}
-                            onClick={() => onOpenItem(it.id)}
-                            className="flex w-full items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-ink/5 disabled:hover:bg-transparent"
-                          >
-                            <span aria-hidden>{st === "siap" ? "✅" : st === "diterima" ? "📥" : st === "dibeli" ? "🚚" : "🛒"}</span>
-                            <span className="truncate">{show ? it.name : "🎁 Item kejutan"}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="rounded-2xl border border-dashed border-ink/15 p-3 text-center text-xs text-ink-soft">Belum ada isi</p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onOpenBox(b.id)}
-                  className={`mt-auto rounded-2xl px-3 py-2 text-left text-xs ${b.carrierPic ? "bg-sage/50" : "bg-blush/50"}`}
-                >
-                  {b.carrierPic ? `🚗 Dibawa ${b.carrierPic}` : "🙋 Belum ada pembawa"}
-                </button>
-              </article>
+              <Card h="100%" p="md" style={b.decorStatus === "siap" ? { borderColor: "var(--mantine-color-moss-6)" } : undefined}>
+                <Stack gap="sm" h="100%">
+                  <UnstyledButton onClick={() => onOpenBox(b.id)}>
+                    <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
+                      <div>
+                        <Text fz="lg" fw={500} ff="heading" c="forest.8" lh={1.2}>{b.name}</Text>
+                        <Text fz="xs" c="dimmed" mt={2}>{inside.length ? `${ready}/${inside.length} item siap` : "Kosong"}</Text>
+                      </div>
+                      <Badge variant="light" color={DECOR_COLOR[b.decorStatus]}>{DECOR_STATUS_LABEL[b.decorStatus]}</Badge>
+                    </Group>
+                  </UnstyledButton>
+                  <Progress value={pct} color="forest" size="xs" radius="xl" aria-hidden />
+                  {inside.length ? (
+                    <Stack gap={2} component="ul" m={0} p={0} style={{ listStyle: "none" }}>
+                      {inside.map((it) => {
+                        const st = itemStatus(it, true).key;
+                        const show = isVisibleTo(it, viewer);
+                        return (
+                          <li key={it.id}>
+                            <UnstyledButton
+                              disabled={!show}
+                              onClick={() => onOpenItem(it.id)}
+                              className="ss-mini"
+                              w="100%"
+                              py={4}
+                              px={6}
+                              style={{ borderRadius: 8 }}
+                            >
+                              <Group gap={8} wrap="nowrap">
+                                {show ? (STATUS_ICON[st as keyof typeof STATUS_ICON] ?? <IconShoppingCart size={15} color="var(--mantine-color-dimmed)" />) : <IconEyeOff size={15} color="var(--mantine-color-dimmed)" />}
+                                <Text fz="sm" truncate>{show ? it.name : "Item kejutan"}</Text>
+                              </Group>
+                            </UnstyledButton>
+                          </li>
+                        );
+                      })}
+                    </Stack>
+                  ) : (
+                    <Paper p="sm" ta="center" fz="xs" c="dimmed" bg="transparent" withBorder style={{ borderStyle: "dashed" }}>Belum ada isi</Paper>
+                  )}
+                  <UnstyledButton onClick={() => onOpenBox(b.id)} mt="auto" px="sm" py={8} bg={b.carrierPic ? "moss.0" : "rosy.0"} style={{ borderRadius: 10 }}>
+                    <Group gap={8} fz="xs" c="forest.8">
+                      {b.carrierPic ? <IconCar size={15} /> : <IconUserQuestion size={15} />}
+                      <span>{b.carrierPic ? `Dibawa ${b.carrierPic}` : "Belum ada pembawa"}</span>
+                    </Group>
+                  </UnstyledButton>
+                </Stack>
+              </Card>
             </li>
           );
         })}
-      </ul>
+      </SimpleGrid>
 
       {loose.length > 0 && (
-        <section className="rounded-3xl border border-dashed border-ink/20 p-4">
-          <h3 className="font-serif text-xl">Belum masuk box <span className="text-ink-soft">· {loose.length}</span></h3>
-          <ul className="mt-3 flex flex-col gap-2">
+        <Paper component="section" p="md" radius="lg" bg="transparent" withBorder style={{ borderStyle: "dashed" }}>
+          <Title order={3} fz="lg">Belum masuk box <Text span c="dimmed">· {loose.length}</Text></Title>
+          <Stack gap="xs" mt="sm">
             {loose.map((it) => {
               const show = isVisibleTo(it, viewer);
               return (
-                <li key={it.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white px-3 py-2">
-                  <span className="min-w-0 truncate text-sm">{show ? it.name : "🎁 Item kejutan"}</span>
-                  <label className="sr-only" htmlFor={`assign-${it.id}`}>Masukkan {show ? it.name : "item"} ke box</label>
-                  <select
-                    id={`assign-${it.id}`}
-                    disabled={!show}
-                    value=""
-                    onChange={(e) => {
-                      dispatch({ type: "updateItem", id: it.id, patch: { boxId: e.target.value } });
-                      toast(`Masuk ${boxes.find((b) => b.id === e.target.value)?.name} 📦`);
-                    }}
-                    className="h-9 rounded-full border border-ink/10 bg-cream px-3 text-sm"
-                  >
-                    <option value="" disabled>Taruh di…</option>
-                    {boxes.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                  </select>
-                </li>
+                <Paper key={it.id} px="sm" py={6} radius="md" bg="white" withBorder>
+                  <Group justify="space-between" gap="sm" wrap="nowrap">
+                    <Text fz="sm" truncate>{show ? it.name : "Item kejutan"}</Text>
+                    <div style={{ width: 160, flex: "none" }}>
+                      <SelectField
+                        ariaLabel={`Masukkan ${show ? it.name : "item"} ke box`}
+                        id={`assign-${it.id}`}
+                        disabled={!show}
+                        value=""
+                        placeholder="Taruh di…"
+                        data={boxes.map((b) => ({ value: b.id, label: b.name }))}
+                        onChange={(v) => {
+                          if (!v) return;
+                          dispatch({ type: "updateItem", id: it.id, patch: { boxId: v } });
+                          toast(`Masuk ${boxes.find((b) => b.id === v)?.name}`);
+                        }}
+                      />
+                    </div>
+                  </Group>
+                </Paper>
               );
             })}
-          </ul>
-        </section>
+          </Stack>
+        </Paper>
       )}
-    </div>
+    </Stack>
   );
 }

@@ -1,7 +1,9 @@
+import { Box, Card, Group, List, Stack, Text, ThemeIcon, Title } from "@mantine/core";
+import { IconBan, IconCircleCheck, IconMessageCircle } from "@tabler/icons-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GUIDES, getGuide } from "../../data";
+import { BackLink, LinkButton } from "../../links";
 import AskList from "./ask-list";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -22,43 +24,43 @@ export default async function GuidePage({ params }: Props) {
   if (!guide) notFound();
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-16 pt-6">
-      <Link href="/app/pre-wedding/referensi" className="inline-flex min-h-11 items-center text-sm text-ink-light">
-        ← Semua referensi
-      </Link>
-      <h1 className="font-serif text-3xl">{guide.title}</h1>
-      <p className="mb-4 mt-1.5 text-sm text-ink-light">{guide.minutes} menit baca · isi contoh, belum diverifikasi tim</p>
+    <Box p={{ base: "md", sm: "xl" }} maw={820}>
+      <Stack gap="md">
+        <div>
+          <BackLink href="/app/pre-wedding/referensi">Semua referensi</BackLink>
+          <Title order={1} fz={{ base: 28, sm: 36 }} fw={300} lts="-0.01em">{guide.title}</Title>
+          <Text c="dimmed" mt={4} fz="sm">{guide.minutes} menit baca · isi contoh, belum diverifikasi tim</Text>
+        </div>
 
-      <section className="rounded-2xl border border-border bg-card p-4">
-        <h2 className="mb-2 font-serif text-xl">✅ Yang perlu disiapkan</h2>
-        <ul className="grid list-disc gap-1.5 pl-5 text-sm">
-          {guide.prepare.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-      </section>
+        <Card>
+          <Group gap="xs" mb="sm">
+            <ThemeIcon variant="light" color="moss" radius="xl"><IconCircleCheck size={18} /></ThemeIcon>
+            <Title order={2} fz="lg">Yang perlu disiapkan</Title>
+          </Group>
+          <List spacing="xs" fz="sm">{guide.prepare.map((t) => <List.Item key={t}>{t}</List.Item>)}</List>
+        </Card>
 
-      <section className="mt-3 rounded-2xl border border-border bg-card p-4">
-        <h2 className="mb-2 font-serif text-xl">🚫 Yang perlu dihindari</h2>
-        <ul className="grid list-disc gap-1.5 pl-5 text-sm">
-          {guide.avoid.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-      </section>
+        <Card>
+          <Group gap="xs" mb="sm">
+            <ThemeIcon variant="light" color="rosy" radius="xl"><IconBan size={18} /></ThemeIcon>
+            <Title order={2} fz="lg">Yang perlu dihindari</Title>
+          </Group>
+          <List spacing="xs" fz="sm">{guide.avoid.map((t) => <List.Item key={t}>{t}</List.Item>)}</List>
+        </Card>
 
-      <section className="mt-3 rounded-2xl border border-border bg-card p-4">
-        <h2 className="font-serif text-xl">💬 Tanyakan ke vendor</h2>
-        <p className="mb-1.5 text-sm text-ink-light">Centang yang sudah kamu tanyakan.</p>
-        <AskList items={guide.ask} />
-      </section>
+        <Card>
+          <Group gap="xs">
+            <ThemeIcon variant="light" color="midnight" radius="xl"><IconMessageCircle size={18} /></ThemeIcon>
+            <Title order={2} fz="lg">Tanyakan ke vendor</Title>
+          </Group>
+          <Text fz="sm" c="dimmed" mb="xs" mt={4}>Centang yang sudah kamu tanyakan.</Text>
+          <AskList items={guide.ask} />
+        </Card>
 
-      <Link
-        href="/app/pre-wedding"
-        className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-blush-deep px-5 text-sm font-medium text-white"
-      >
-        Kembali ke daftar kebutuhan
-      </Link>
-    </div>
+        <Box>
+          <LinkButton href="/app/pre-wedding">Kembali ke daftar kebutuhan</LinkButton>
+        </Box>
+      </Stack>
+    </Box>
   );
 }

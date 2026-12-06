@@ -1,6 +1,68 @@
-/* Animasi khusus modul Seserahan. Token warna/font tetap dari globals.css. */
-@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
-@keyframes sheet-up { from { transform: translateY(24px); opacity: .6 } to { transform: none; opacity: 1 } }
-@keyframes sheet-left { from { transform: translateX(24px); opacity: .6 } to { transform: none; opacity: 1 } }
-@keyframes pop { 0% { transform: scale(.9); opacity: 0 } 100% { transform: none; opacity: 1 } }
-@keyframes wiggle { 0%, 100% { transform: rotate(-4deg) } 50% { transform: rotate(4deg) } }
+/* Modul Seserahan. Komponen & warna dari tema Mantine (src/theme.ts); di sini hanya tata letak kecil.
+   CSS biasa berawalan ss- (semua *.css lewat loader Tailwind, jadi bukan CSS Module). */
+
+.ss-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 24px calc(var(--mantine-spacing-md) * -1) 0;
+  padding: 12px var(--mantine-spacing-md) calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--mantine-color-white);
+  border-top: 1px solid var(--mantine-color-beige-3);
+}
+
+.ss-toast {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 96px;
+  z-index: 500;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: ss-pop 240ms ease-out;
+}
+@media (min-width: 48em) { .ss-toast { bottom: 32px; } }
+@keyframes ss-pop {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Kartu rangkaian & box yang bisa diklik */
+.ss-card { transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease; cursor: pointer; }
+.ss-card:hover { border-color: var(--mantine-color-moss-5); transform: translateY(-2px); box-shadow: var(--mantine-shadow-md); }
+.ss-card[data-active] { border-color: var(--mantine-color-forest-8); box-shadow: 0 0 0 1px var(--mantine-color-forest-8); }
+.ss-card:focus-visible { outline: 2px solid var(--mantine-color-forest-8); outline-offset: 2px; }
+
+/* Baris item: 3 kolom di desktop */
+.ss-row { display: grid; gap: 10px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--mantine-color-beige-3); }
+.ss-row:first-child { border-top: 0; }
+@media (min-width: 48em) { .ss-row { grid-template-columns: minmax(0, 1fr) 250px 140px; gap: 16px; } }
+
+.ss-scroll-x { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.ss-scroll-x::-webkit-scrollbar { display: none; }
+.ss-scroll-x > * { flex: none; }
+@media (min-width: 48em) { .ss-scroll-x { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } .ss-scroll-x > * { flex: initial; } }
+
+.ss-main { display: grid; gap: 24px; }
+@media (min-width: 62em) { .ss-main { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; } .ss-side { position: sticky; top: 24px; order: 2; } }
+
+.ss-fab { position: fixed; right: 20px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 160; }
+@media (min-width: 48em) { .ss-fab { display: none; } }
+
+.ss-mini:hover:not(:disabled) { background: var(--mantine-color-beige-1); }
+
+/* Bar aksi di dasar layar onboarding (menggeser dari kiri sidebar di desktop) */
+.ss-setup-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 140;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--mantine-color-white) 92%, transparent);
+  border-top: 1px solid var(--mantine-color-beige-3);
+  backdrop-filter: blur(8px);
+}
+@media (min-width: 48em) { .ss-setup-bar { left: 112px; padding-inline: 32px; } }
+@media (max-width: 47.99em) { .ss-setup-bar { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); } }

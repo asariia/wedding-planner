@@ -1,0 +1,166 @@
+.ws-sidebar, .ws-main, .ws-topbar, .ws-page { --ws-page: #fdfcf5; --ws-side: var(--mantine-color-beige-2); }
+
+/* Kerangka aplikasi: sidebar moss + area konten beige.
+   CSS biasa berawalan ws- (semua *.css lewat loader Tailwind, jadi bukan CSS Module). */
+
+.ws-main {
+  background: var(--ws-page);
+  min-height: 100vh;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+.ws-sidebar {
+  background: var(--ws-side);
+  border-right: 1px solid var(--mantine-color-beige-3) !important;
+  color: var(--mantine-color-forest-8);
+}
+
+.ws-avatar { box-shadow: 0 0 0 3px var(--ws-page); }
+
+/* Item menu: ikon dalam kotak, label kecil di bawah, garis tipis pemisah. */
+.ws-nav { display: flex; flex-direction: column; padding: 20px 0 24px 12px; }
+
+.ws-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 12px 10px 0;
+  color: var(--mantine-color-forest-8);
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: none;
+  text-align: center;
+}
+.ws-item + .ws-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 26px;
+  height: 1px;
+  background: rgba(10, 51, 35, 0.14);
+}
+.ws-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  transition: background 120ms;
+}
+.ws-label { line-height: 1.2; }
+
+a.ws-item:hover .ws-icon { background: #fff; }
+a.ws-item:focus-visible { outline: none; }
+a.ws-item:focus-visible .ws-icon { outline: 2px solid var(--mantine-color-forest-8); outline-offset: 2px; }
+
+.ws-item[data-soon] { opacity: 0.55; cursor: not-allowed; }
+
+/* Item aktif: tanda tebal + kotak ikon putih. Latar "tab"-nya adalah .ws-indicator yang meluncur. */
+.ws-item { z-index: 1; transition: font-weight 200ms; }
+.ws-item[data-active] { font-weight: 700; }
+.ws-icon { transition: background 300ms ease, box-shadow 300ms ease, transform 300ms ease; }
+.ws-item[data-active] .ws-icon { background: var(--mantine-color-forest-8); color: var(--mantine-color-beige-2); transform: scale(1.06); }
+
+.ws-item::before { transition: opacity 300ms ease; }
+.ws-item[data-active]::before,
+.ws-item[data-active] + .ws-item::before { opacity: 0; }
+
+/* "Tab" beige yang menyambung ke area konten, dengan sudut terbalik di atas & bawah. */
+.ws-nav { position: relative; }
+.ws-indicator {
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 0;
+  height: 0;
+  background: var(--ws-page);
+  border-radius: 20px 0 0 20px;
+  pointer-events: none;
+}
+.ws-indicator[data-ready] { transition: transform 520ms cubic-bezier(0.65, 0, 0.35, 1), height 520ms cubic-bezier(0.65, 0, 0.35, 1); }
+.ws-indicator[data-hidden] { display: none; }
+.ws-indicator::before,
+.ws-indicator::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 20px;
+  height: 20px;
+}
+.ws-indicator::before { top: -20px; border-bottom-right-radius: 20px; box-shadow: 6px 6px 0 6px var(--ws-page); }
+.ws-indicator::after { bottom: -20px; border-top-right-radius: 20px; box-shadow: 6px -6px 0 6px var(--ws-page); }
+
+/* Konten halaman masuk pelan: fade + naik sedikit. */
+.ws-page { animation: ws-page-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ws-page-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-indicator[data-ready], .ws-icon, .ws-bitem { transition: none; }
+}
+
+/* HP: profil di atas + bottom nav. */
+.ws-topbar {
+  padding: 12px 16px;
+  background: var(--ws-side);
+  border-radius: 0 0 20px 20px;
+}
+.ws-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 150;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--mantine-color-white);
+  border-top: 1px solid var(--mantine-color-beige-3);
+  box-shadow: 0 -4px 16px rgba(10, 51, 35, 0.06);
+}
+.ws-bitem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--mantine-color-gray-7);
+  text-decoration: none;
+  transition: background 300ms ease, color 300ms ease;
+}
+.ws-bitem[data-active] { color: var(--mantine-color-forest-8); background: var(--mantine-color-moss-0); font-weight: 700; }
+
+@media (min-width: 48em) {
+  .ws-main { padding-bottom: 0; }
+}
+
+/* Dashboard */
+.db-module { display: block; border-radius: var(--mantine-radius-lg); }
+.db-module .mantine-Card-root { transition: border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease; }
+.db-module:hover .mantine-Card-root { border-color: var(--mantine-color-moss-5); transform: translateY(-2px); box-shadow: var(--mantine-shadow-md); }
+.db-module:focus-visible { outline: 2px solid var(--mantine-color-forest-8); outline-offset: 2px; }
+.db-arrow { color: var(--mantine-color-moss-7); flex: none; transition: transform 200ms ease; }
+.db-module:hover .db-arrow { transform: translateX(4px); }
+.db-hero { min-height: 220px; position: relative; overflow: hidden; background: var(--mantine-color-beige-2); border: 1px solid var(--mantine-color-beige-3); }
+.db-hero::after {
+  content: "";
+  position: absolute;
+  right: -90px;
+  top: -90px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  border: 1px solid rgba(211, 150, 140, 0.45);
+  box-shadow: 0 0 0 36px rgba(211, 150, 140, 0.10), 0 0 0 72px rgba(211, 150, 140, 0.06);
+  pointer-events: none;
+}
+@media (min-width: 62em) { .db-hero { grid-column: span 2; } }

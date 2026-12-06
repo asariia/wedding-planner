@@ -1,14 +1,51 @@
 "use client";
 
 import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+  Accordion,
+  Anchor,
+  Badge,
+  Box,
+  Button,
+  Card,
+  Collapse,
+  Drawer,
+  Group,
+  Loader,
+  Menu,
+  Modal,
+  Paper,
+  Progress as ProgressBar,
+  RingProgress,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+  Textarea,
+  ThemeIcon,
+  Title,
+  UnstyledButton,
+} from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import {
+  IconAlertTriangle,
+  IconCalendar,
+  IconChecks,
+  IconChevronDown,
+  IconCircle,
+  IconCircleCheck,
+  IconCircleHalf2,
+  IconClock,
+  IconExternalLink,
+  IconMinus,
+  IconNote,
+  IconPlus,
+  IconSearch,
+  IconUser,
+} from "@tabler/icons-react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   APPLIES_LABEL,
   CONDITIONS,
@@ -18,7 +55,6 @@ import {
   GROUPS,
   HANDLED_OPTIONS,
   INITIAL_MILESTONES,
-  MOCK_CONTEXT,
   STATUS_LABEL,
   VIEWS,
   VIEW_LABEL,
@@ -46,30 +82,59 @@ import {
   type View,
 } from "@/lib/administrasi/data";
 import { clearState, loadState, saveState } from "@/lib/administrasi/storage";
+import { useSession } from "@/lib/auth";
 
-const ME = MOCK_CONTEXT.me;
+// ---- tampilan status ---------------------------------------------------------
 
-const STATUS_ICON: Record<Status, string> = {
-  belum: "○",
-  proses: "◐",
-  selesai: "✓",
-  na: "—",
+const STATUS_ICON: Record<Status, typeof IconCircle> = {
+  belum: IconCircle,
+  proses: IconCircleHalf2,
+  selesai: IconCircleCheck,
+  na: IconMinus,
 };
 
-const STATUS_STYLE: Record<Status, string> = {
-  belum:
-    "border border-[var(--adm-line)] bg-[var(--adm-surface)] text-[var(--adm-ink-soft)]",
-  proses: "border border-transparent bg-[var(--adm-butter)] text-[var(--adm-ink)]",
-  selesai: "border border-transparent bg-[var(--adm-sage)] text-[var(--adm-ink)]",
-  na: "border border-dashed border-[var(--adm-line)] bg-transparent text-[var(--adm-ink-soft)]",
+const STATUS_COLOR: Record<Status, string> = {
+  belum: "gray",
+  proses: "yellow",
+  selesai: "moss",
+  na: "gray",
 };
 
-const FIELD =
-  "min-h-11 w-full rounded-xl border border-[var(--adm-line)] bg-[var(--adm-bg)] px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-[var(--adm-accent)]";
+const STATUS_VARIANT: Record<Status, string> = {
+  belum: "default",
+  proses: "light",
+  selesai: "light",
+  na: "subtle",
+};
 
-const ROW_GRID = "lg:grid-cols-[minmax(0,1fr)_110px_220px]";
+const ALL_STATUSES: Status[] = ["belum", "proses", "selesai", "na"];
 
 const PARTY_SHORT: Record<Party, string> = { cpp: "Pria", cpw: "Wanita" };
+const VIEW_SHORT: Record<View, string> = { all: "Semua", cpp: "Pria", cpw: "Wanita" };
+
+function StatusBadge({ status, size = "md" }: { status: Status; size?: "sm" | "md" | "lg" }) {
+  const Icon = STATUS_ICON[status];
+  return (
+    <Badge
+      size={size}
+      color={STATUS_COLOR[status]}
+      variant={status === "belum" || status === "na" ? "outline" : "light"}
+      leftSection={<Icon size={12} stroke={2} />}
+      style={status === "na" ? { borderStyle: "dashed" } : undefined}
+    >
+      {STATUS_LABEL[status]}
+    </Badge>
+  );
+}
+
+function HandledBadge({ value, code }: { value: string; code?: string }) {
+  return (
+    <Badge size="sm" variant="light" color="midnight" fw={500}>
+      {code && <Text span fw={700} fz="inherit">{code} · </Text>}
+      {value}
+    </Badge>
+  );
+}
 
 function viewHint(view: View, byView: Record<View, Progress>): string {
   if (view === "all") {
@@ -89,54 +154,47 @@ function todayISO(): string {
 
 const subscribeNoop = () => () => {};
 
+type ConfirmState = { message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void } | null;
+
 /**
  * Data tersimpan hanya ada di browser, jadi isi halaman baru dirender setelah
  * hidrasi. Dengan begitu HTML dari server dan klien tidak pernah berbeda.
  */
 export default function AdministrasiView() {
-  const hydrated = useSyncExternalStore(
-    subscribeNoop,
-    () => true,
-    () => false,
-  );
+  const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false);
   if (!hydrated) {
     return (
-      <main className="adm min-h-screen px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-        <div className="mx-auto max-w-6xl">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Administrasi
-          </h1>
-          <p className="mt-2 text-[var(--adm-ink-soft)]">Memuat data…</p>
-        </div>
-      </main>
+      <Box p={{ base: "md", sm: "xl" }}>
+        <Title order={1} fz={{ base: 30, sm: 40 }} fw={300} lts="-0.01em">Administrasi</Title>
+        <Group gap="xs" mt="sm" c="dimmed">
+          <Loader size="xs" color="moss" />
+          <Text fz="sm">Memuat data…</Text>
+        </Group>
+      </Box>
     );
   }
   return <AdministrasiContent />;
 }
 
 function AdministrasiContent() {
+  const session = useSession();
+  // Tab "kamu" mengikuti akun yang login: pria → CPP, wanita → CPW.
+  const me: Party = session?.role === "pria" ? "cpp" : "cpw";
+
   const [saved] = useState(loadState);
   const [today] = useState(todayISO);
-  const [customDocs, setCustomDocs] = useState<AdminDocument[]>(
-    () => saved?.customDocs ?? [],
-  );
-  const [statuses, setStatuses] = useState<StatusMap>(
-    () => saved?.statuses ?? initialStatuses(),
-  );
+  const [customDocs, setCustomDocs] = useState<AdminDocument[]>(() => saved?.customDocs ?? []);
+  const [statuses, setStatuses] = useState<StatusMap>(() => saved?.statuses ?? initialStatuses());
   const [meta, setMeta] = useState<MetaMap>(() => saved?.meta ?? {});
-  const [profile, setProfile] = useState<AdminProfile>(
-    () => saved?.profile ?? DEFAULT_PROFILE,
-  );
-  const [milestones, setMilestones] = useState<Milestone[]>(
-    () => saved?.milestones ?? INITIAL_MILESTONES,
-  );
+  const [profile, setProfile] = useState<AdminProfile>(() => saved?.profile ?? DEFAULT_PROFILE);
+  const [milestones, setMilestones] = useState<Milestone[]>(() => saved?.milestones ?? INITIAL_MILESTONES);
   const [view, setView] = useState<View>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmState>(null);
 
   const docs = useMemo(() => [...DOCUMENTS, ...customDocs], [customDocs]);
 
@@ -145,28 +203,25 @@ function AdministrasiContent() {
   }, [statuses, profile, milestones, customDocs, meta]);
 
   function resetAll() {
-    if (
-      !window.confirm(
-        "Reset semua status, profil, dokumen tambahan, dan catatan administrasi?",
-      )
-    ) {
-      return;
-    }
-    clearState();
-    setCustomDocs([]);
-    setStatuses(initialStatuses());
-    setMeta({});
-    setProfile(DEFAULT_PROFILE);
-    setMilestones(INITIAL_MILESTONES);
-    setDetailId(null);
+    setConfirm({
+      message: "Reset semua status, profil, dokumen tambahan, dan catatan administrasi?",
+      confirmLabel: "Reset semua",
+      danger: true,
+      onConfirm: () => {
+        clearState();
+        setCustomDocs([]);
+        setStatuses(initialStatuses());
+        setMeta({});
+        setProfile(DEFAULT_PROFILE);
+        setMilestones(INITIAL_MILESTONES);
+        setDetailId(null);
+      },
+    });
   }
 
   // Progress tiap tampilan (untuk label tab) dan untuk tampilan yang aktif.
   const progressByView = useMemo(
-    () =>
-      Object.fromEntries(
-        VIEWS.map((v) => [v, computeProgress(docs, statuses, profile, v)]),
-      ) as Record<View, Progress>,
+    () => Object.fromEntries(VIEWS.map((v) => [v, computeProgress(docs, statuses, profile, v)])) as Record<View, Progress>,
     [docs, statuses, profile],
   );
   const progress = progressByView[view];
@@ -181,7 +236,6 @@ function AdministrasiContent() {
 
   function setStatus(doc: AdminDocument, status: Status) {
     setStatuses((prev) => applyStatus(doc, prev, view, status));
-    setOpenMenu(null);
   }
 
   function markGroupDone(group: GroupKey) {
@@ -200,9 +254,7 @@ function AdministrasiContent() {
     setMeta((prev) => ({ ...prev, [id]: { ...(prev[id] ?? EMPTY_META), ...patch } }));
   }
 
-  function addDoc(
-    input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">,
-  ) {
+  function addDoc(input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">) {
     const id = `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     setCustomDocs((prev) => [...prev, { ...input, id, isCustom: true }]);
     setStatuses((prev) => ({ ...prev, [id]: { cpp: "belum", cpw: "belum" } }));
@@ -230,19 +282,16 @@ function AdministrasiContent() {
   }
 
   function setMilestoneStatus(key: Milestone["key"], status: MilestoneStatus) {
-    if (
-      key === "daftar-kua" &&
-      status === "selesai" &&
-      !ready &&
-      !window.confirm(
-        `Masih ada ${remainingOverall} dokumen yang belum selesai. Tetap tandai selesai?`,
-      )
-    ) {
+    const apply = () => setMilestones((prev) => prev.map((m) => (m.key === key ? { ...m, status } : m)));
+    if (key === "daftar-kua" && status === "selesai" && !ready) {
+      setConfirm({
+        message: `Masih ada ${remainingOverall} dokumen yang belum selesai. Tetap tandai selesai?`,
+        confirmLabel: "Tetap tandai selesai",
+        onConfirm: apply,
+      });
       return;
     }
-    setMilestones((prev) =>
-      prev.map((m) => (m.key === key ? { ...m, status } : m)),
-    );
+    apply();
   }
 
   function setMilestoneDate(key: Milestone["key"], date: string) {
@@ -255,9 +304,7 @@ function AdministrasiContent() {
   function isVisible(doc: AdminDocument): boolean {
     const s = statusOf(doc);
     if (s === null) return false; // dokumen tidak berlaku untuk pihak di tab ini
-    if (statusFilter !== "all" && !matchesStatus(doc, statuses, profile, view, statusFilter)) {
-      return false;
-    }
+    if (statusFilter !== "all" && !matchesStatus(doc, statuses, profile, view, statusFilter)) return false;
     if (q) {
       const hay = `${doc.title} ${doc.formCode ?? ""} ${doc.handledAt}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -278,380 +325,322 @@ function AdministrasiContent() {
   });
   const nextUp = [...remainingInView]
     .sort((a, b) => {
-      const rank = (d: AdminDocument) =>
-        (isOverdue(d) ? 0 : 2) + (statusOf(d) === "proses" ? 0 : 1);
+      const rank = (d: AdminDocument) => (isOverdue(d) ? 0 : 2) + (statusOf(d) === "proses" ? 0 : 1);
       return rank(a) - rank(b);
     })
     .slice(0, 2);
 
   const detailDoc = detailId ? docs.find((d) => d.id === detailId) : undefined;
+  const pct = progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100);
 
   return (
-    <main className="adm min-h-screen px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <header>
-          <p className="text-sm text-[var(--adm-ink-soft)]">Wedding Planner</p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Administrasi
-          </h1>
-          <p className="mt-1 max-w-2xl text-[var(--adm-ink-soft)]">
-            Pantau dokumen nikah dari RT/RW sampai KUA. Pilih tampilan{" "}
-            <strong>Semua</strong> untuk gabungan, atau lihat per calon pengantin.
-            Ketuk kotak untuk menandai selesai, ketuk nama dokumen untuk detail.
-          </p>
-        </header>
-
-        <ViewTabs view={view} onChange={setView} progressByView={progressByView} />
-
-        <div
-          role="tabpanel"
-          id="adm-panel"
-          aria-labelledby={`adm-tab-${view}`}
-          className="space-y-6"
-        >
-          {/* Ringkasan */}
-          <section
-            aria-label="Ringkasan progress"
-            className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
-          >
-            <div className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5 sm:p-6">
-              <div className="flex flex-col items-center gap-5 sm:flex-row">
-                <ProgressRing done={progress.done} total={progress.total} />
-                <div className="w-full">
-                  <p className="text-sm font-medium text-[var(--adm-ink-soft)]">
-                    {viewHint(view, progressByView)}
-                  </p>
-                  <p className="text-lg font-semibold">
-                    {progress.done} dari {progress.total} dokumen selesai
-                  </p>
-                  <p className="mb-3 text-sm text-[var(--adm-ink-soft)]">
-                    {progress.total - progress.done === 0
-                      ? "Semua beres."
-                      : `${progress.total - progress.done} lagi untuk diselesaikan.`}
-                  </p>
-                  <ProgressBar progress={progress} label={VIEW_LABEL[view]} />
-                </div>
-              </div>
-              <ul className="mt-5 flex flex-wrap gap-2 text-sm">
-                <Chip label="Selesai" value={progress.done} status="selesai" />
-                <Chip label="Berproses" value={progress.proses} status="proses" />
-                <Chip label="Belum" value={progress.belum} status="belum" />
-                <Chip label="Tidak berlaku" value={progress.na} status="na" />
-              </ul>
-            </div>
-
-            <div className="space-y-4">
-              <div
-                className={`rounded-3xl p-5 sm:p-6 ${ready ? "adm-pop" : ""} ${
-                  ready ? "bg-[var(--adm-sage)]" : "bg-[var(--adm-blush)]"
-                }`}
-                role="status"
-              >
-                <p className="text-sm font-medium opacity-80">Siap daftar KUA</p>
-                <p className="mt-1 text-xl font-semibold">
-                  {ready
-                    ? "Siap daftar! 🎉"
-                    : `Belum siap — ${remainingOverall} dokumen lagi`}
-                </p>
-                <p className="mt-1 text-sm opacity-80">
-                  {ready
-                    ? "Semua dokumen sudah beres. Saatnya daftar ke KUA."
-                    : "Dihitung dari gabungan kedua calon pengantin, apa pun tab yang dibuka."}
-                </p>
-              </div>
-
-              {nextUp.length > 0 && (
-                <div className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5">
-                  <p className="text-sm font-medium text-[var(--adm-ink-soft)]">
-                    Langkah berikutnya
-                  </p>
-                  <ul className="mt-2 space-y-2">
-                    {nextUp.map((d) => (
-                      <li key={d.id} className="flex items-start gap-2">
-                        <span aria-hidden className="mt-0.5">
-                          {STATUS_ICON[statusOf(d) ?? "belum"]}
-                        </span>
-                        <span className="min-w-0 text-sm">
-                          <button
-                            type="button"
-                            onClick={() => setDetailId(d.id)}
-                            className="text-left underline-offset-2 hover:underline"
-                          >
-                            {d.title}
-                          </button>{" "}
-                          <HandledBadge value={d.handledAt} code={d.formCode} />
-                          {isOverdue(d) && (
-                            <span className="ml-1 font-medium text-[var(--adm-accent)]">
-                              · {deadlineLabel(daysBetween(today, meta[d.id].deadline))}
-                            </span>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Profil administrasi */}
-          <details className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5">
-            <summary className="cursor-pointer select-none font-medium">
-              Profil administrasi{" "}
-              <span className="text-sm font-normal text-[var(--adm-ink-soft)]">
-                — atur dokumen yang berlaku untuk kalian
-              </span>
-            </summary>
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-              {CONDITIONS.map((c) => (
-                <li
-                  key={c.key}
-                  className="flex items-start justify-between gap-3 rounded-2xl bg-[var(--adm-bg)] p-4"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{c.question}</p>
-                    <p className="text-sm text-[var(--adm-ink-soft)]">{c.affects}</p>
-                  </div>
-                  <Switch
-                    checked={profile[c.key]}
-                    label={c.question}
-                    onChange={(v) =>
-                      setProfile((p) => ({ ...p, [c.key as ConditionKey]: v }))
-                    }
-                  />
-                </li>
-              ))}
-            </ul>
-          </details>
-
-          {/* Toolbar */}
-          <section aria-label="Filter" className="space-y-3">
-            <Segmented
-              label="Filter status"
-              value={statusFilter}
-              onChange={(v) => setStatusFilter(v as StatusFilter)}
-              options={[
-                ["all", "Semua status"],
-                ["belum", "Belum"],
-                ["proses", "Berproses"],
-                ["selesai", "Selesai"],
-              ]}
-            />
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari dokumen, mis. KTP atau N1"
-                aria-label="Cari dokumen"
-                className={`${FIELD} sm:flex-1`}
-              />
-              <button
-                type="button"
-                onClick={() => setNewOpen(true)}
-                className="min-h-11 rounded-xl bg-[var(--adm-ink)] px-5 text-sm font-medium text-[var(--adm-bg)]"
-              >
-                + Tambah dokumen
-              </button>
-            </div>
-          </section>
-
-          {/* Daftar dokumen */}
-          <section aria-label="Daftar dokumen" className="space-y-4">
-            {visibleCount === 0 && (
-              <div className="rounded-3xl border border-dashed border-[var(--adm-line)] p-8 text-center text-[var(--adm-ink-soft)]">
-                {statusFilter === "belum" || statusFilter === "proses"
-                  ? "Tidak ada dokumen di filter ini. Semua sudah selesai 🎉"
-                  : "Tidak ada dokumen yang cocok dengan filter."}
-              </div>
-            )}
-
-            {GROUPS.map((group) => {
-              const groupDocs = docs.filter((d) => d.group === group.key && isVisible(d));
-              if (groupDocs.length === 0) return null;
-              const gp = groupProgress(docs, group.key, statuses, profile, view);
-              const isCollapsed = collapsed[group.key] ?? false;
-              return (
-                <div
-                  key={group.key}
-                  className="overflow-hidden rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)]"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--adm-lilac)] px-4 py-3 sm:px-5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCollapsed((c) => ({ ...c, [group.key]: !isCollapsed }))
-                      }
-                      aria-expanded={!isCollapsed}
-                      className="flex min-h-11 items-center gap-2 text-left"
-                    >
-                      <span aria-hidden>{isCollapsed ? "▸" : "▾"}</span>
-                      <span>
-                        <span className="block font-semibold">{group.title}</span>
-                        <span className="block text-xs text-[var(--adm-ink-soft)]">
-                          {group.hint} · {gp.done}/{gp.total} selesai
-                        </span>
-                      </span>
-                    </button>
-                    {gp.total > gp.done && (
-                      <button
-                        type="button"
-                        onClick={() => markGroupDone(group.key)}
-                        className="min-h-11 rounded-full border border-[var(--adm-line)] bg-[var(--adm-surface)] px-4 text-sm font-medium"
-                      >
-                        Tandai semua selesai
-                      </button>
-                    )}
-                  </div>
-
-                  {!isCollapsed && (
-                    <>
-                      <div
-                        aria-hidden
-                        className="hidden grid-cols-[minmax(0,1fr)_110px_220px] gap-3 border-b border-[var(--adm-line)] px-5 py-2 text-xs font-medium uppercase tracking-wide text-[var(--adm-ink-soft)] lg:grid"
-                      >
-                        <span>Dokumen</span>
-                        <span>Diurus di</span>
-                        <span>Status</span>
-                      </div>
-                      <ul className="divide-y divide-[var(--adm-line)]">
-                        {groupDocs.map((doc) => {
-                          const s = statusOf(doc) ?? "belum";
-                          return (
-                            <li
-                              key={doc.id}
-                              className={`grid gap-3 px-4 py-3 sm:px-5 ${ROW_GRID} lg:items-center`}
-                            >
-                              <div className="min-w-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setDetailId(doc.id)}
-                                  aria-label={`Buka detail: ${doc.title}`}
-                                  className="-mx-1 min-h-11 rounded-lg px-1 text-left font-medium underline-offset-2 hover:underline"
-                                >
-                                  {doc.title}
-                                </button>
-                                <DocMetaLine
-                                  doc={doc}
-                                  meta={meta[doc.id]}
-                                  today={today}
-                                  status={s}
-                                />
-                                <p className="mt-1 lg:hidden">
-                                  <HandledBadge value={doc.handledAt} code={doc.formCode} />
-                                </p>
-                              </div>
-                              <div className="hidden lg:block">
-                                <HandledBadge value={doc.handledAt} code={doc.formCode} />
-                              </div>
-                              <StatusCell
-                                doc={doc}
-                                status={s}
-                                hint={
-                                  view === "all"
-                                    ? mixedHint(doc, statuses, profile)
-                                    : undefined
-                                }
-                                lockedByProfile={
-                                  doc.conditionKey !== undefined &&
-                                  !profile[doc.conditionKey]
-                                }
-                                menuId={doc.id}
-                                openMenu={openMenu}
-                                setOpenMenu={setOpenMenu}
-                                onSet={(next) => setStatus(doc, next)}
-                              />
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </section>
+    <Box p={{ base: "md", sm: "xl" }} maw={1180}>
+      <Stack gap="lg">
+        <div>
+          <Text className="eyebrow">Persiapan dokumen nikah</Text>
+          <Title order={1} fz={{ base: 30, sm: 40 }} fw={300} lts="-0.01em">Administrasi</Title>
+          <Text c="dimmed" mt={4} maw={680}>
+            Pantau dokumen nikah dari RT/RW sampai KUA. Pilih <b>Semua</b> untuk gabungan, atau lihat per calon
+            pengantin. Ketuk status untuk menandai selesai, ketuk nama dokumen untuk detail.
+          </Text>
         </div>
 
-        {/* Milestone */}
-        <section aria-label="Pendaftaran KUA" className="space-y-3">
-          <h2 className="text-xl font-semibold tracking-tight">
-            Daftar ke KUA &amp; Bimbingan Pranikah
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            {milestones.map((m) => (
-              <div
-                key={m.key}
-                className="rounded-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-semibold">{m.title}</h3>
-                    <p className="mt-1 text-sm text-[var(--adm-ink-soft)]">
-                      {m.description}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLE[m.status]}`}
-                  >
-                    {STATUS_ICON[m.status]} {STATUS_LABEL[m.status]}
-                  </span>
-                </div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <label className="text-sm">
-                    <span className="mb-1 block text-[var(--adm-ink-soft)]">Status</span>
-                    <select
-                      value={m.status}
-                      onChange={(e) =>
-                        setMilestoneStatus(m.key, e.target.value as MilestoneStatus)
-                      }
-                      className={FIELD}
-                    >
-                      <option value="belum">Belum Mulai</option>
-                      <option value="proses">Sedang Berproses</option>
-                      <option value="selesai">Selesai</option>
-                    </select>
-                  </label>
-                  <label className="text-sm">
-                    <span className="mb-1 block text-[var(--adm-ink-soft)]">Tanggal</span>
-                    <input
-                      type="date"
-                      value={m.date}
-                      onChange={(e) => setMilestoneDate(m.key, e.target.value)}
-                      className={FIELD}
-                    />
-                  </label>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <ViewTabs view={view} onChange={setView} progressByView={progressByView} me={me} />
 
-        <footer className="space-y-2 pb-8 text-sm text-[var(--adm-ink-soft)]">
-          <p>
-            <strong>Keterangan:</strong> N1, N2, N3, N4, N6, N10 diurus di Kantor
-            Kelurahan.
-          </p>
-          <a
-            href="https://simkah4.kemenag.go.id/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center rounded-full border border-[var(--adm-line)] bg-[var(--adm-surface)] px-4 font-medium text-[var(--adm-ink)]"
-          >
-            Buka SIMKAH ↗
-          </a>
-          <p>
-            Data tersimpan otomatis di browser ini.{" "}
-            <button
-              type="button"
-              onClick={resetAll}
-              className="min-h-11 underline underline-offset-2"
+        {/* Ringkasan */}
+        <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md" component="section" aria-label="Ringkasan progress">
+          <Card>
+            <Group gap="lg" wrap="nowrap" align="center" className="adm-summary">
+              <RingProgress
+                size={136}
+                thickness={12}
+                roundCaps={pct > 0}
+                rootColor="beige.3"
+                sections={[{ value: pct, color: "moss" }]}
+                aria-label={`${progress.done} dari ${progress.total} dokumen selesai`}
+                label={
+                  <Stack gap={0} align="center">
+                    <Text fz={26} fw={700} ff="heading" c="forest.8" lh={1.1}>{pct}%</Text>
+                    <Text fz="xs" c="dimmed">{progress.done} / {progress.total}</Text>
+                  </Stack>
+                }
+              />
+              <Stack gap={6} style={{ flex: 1, minWidth: 0 }}>
+                <Text fz="sm" c="dimmed" fw={500}>{viewHint(view, progressByView)}</Text>
+                <Text fz="lg" fw={600} ff="heading" c="forest.8">{progress.done} dari {progress.total} dokumen selesai</Text>
+                <Text fz="sm" c="dimmed">
+                  {progress.total - progress.done === 0 ? "Semua beres." : `${progress.total - progress.done} lagi untuk diselesaikan.`}
+                </Text>
+                <ProgressBar value={pct} color="moss" size="md" radius="xl" aria-label={`Progress ${VIEW_LABEL[view]}`} transitionDuration={400} />
+              </Stack>
+            </Group>
+            <Group gap="xs" mt="md">
+              <CountBadge label="Selesai" value={progress.done} status="selesai" />
+              <CountBadge label="Berproses" value={progress.proses} status="proses" />
+              <CountBadge label="Belum" value={progress.belum} status="belum" />
+              <CountBadge label="Tidak berlaku" value={progress.na} status="na" />
+            </Group>
+          </Card>
+
+          <Stack gap="md">
+            <Paper p="lg" bg={ready ? "beige.2" : "rosy.0"} className={ready ? "adm-pop" : undefined} role="status">
+              <Group gap="md" wrap="nowrap" align="flex-start">
+                <ThemeIcon size={44} radius="md" color={ready ? "forest" : "rosy"} variant="light">
+                  {ready ? <IconChecks size={24} /> : <IconClock size={24} />}
+                </ThemeIcon>
+                <div>
+                  <Text fz="sm" fw={500} c="forest.8" opacity={0.8}>Siap daftar KUA</Text>
+                  <Text fz="xl" fw={600} ff="heading" c="forest.8">
+                    {ready ? "Siap daftar! 🎉" : `Belum siap, ${remainingOverall} dokumen lagi`}
+                  </Text>
+                  <Text fz="sm" c="forest.8" opacity={0.8}>
+                    {ready
+                      ? "Semua dokumen sudah beres. Saatnya daftar ke KUA."
+                      : "Dihitung dari gabungan kedua calon pengantin, apa pun tab yang dibuka."}
+                  </Text>
+                </div>
+              </Group>
+            </Paper>
+
+            {nextUp.length > 0 && (
+              <Card>
+                <Text fz="sm" fw={600} c="dimmed" mb="xs">Langkah berikutnya</Text>
+                <Stack gap="xs">
+                  {nextUp.map((d) => {
+                    const Icon = STATUS_ICON[statusOf(d) ?? "belum"];
+                    return (
+                      <Group key={d.id} gap="xs" wrap="nowrap" align="flex-start">
+                        <Icon size={16} style={{ marginTop: 3, flex: "none" }} color="var(--mantine-color-moss-7)" />
+                        <div style={{ minWidth: 0 }}>
+                          <Anchor component="button" type="button" fz="sm" c="forest.8" fw={500} ta="left" onClick={() => setDetailId(d.id)}>
+                            {d.title}
+                          </Anchor>{" "}
+                          <HandledBadge value={d.handledAt} code={d.formCode} />
+                          {isOverdue(d) && (
+                            <Text span fz="sm" c="red.8" fw={600} ml={4}>· {deadlineLabel(daysBetween(today, meta[d.id].deadline))}</Text>
+                          )}
+                        </div>
+                      </Group>
+                    );
+                  })}
+                </Stack>
+              </Card>
+            )}
+          </Stack>
+        </SimpleGrid>
+
+        {/* Profil administrasi */}
+        <Accordion variant="separated" radius="lg" className="adm-profile">
+          <Accordion.Item value="profil">
+            <Accordion.Control>
+              <Text fw={600} c="forest.8">
+                Profil administrasi{" "}
+                <Text span fz="sm" fw={400} c="dimmed">· atur dokumen yang berlaku untuk kalian</Text>
+              </Text>
+            </Accordion.Control>
+            <Accordion.Panel>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                {CONDITIONS.map((c) => (
+                  <Paper key={c.key} p="md" radius="md" bg="beige.1">
+                    <Switch
+                      checked={profile[c.key]}
+                      onChange={(e) => {
+                        const v = e.currentTarget.checked;
+                        setProfile((p) => ({ ...p, [c.key as ConditionKey]: v }));
+                      }}
+                      label={c.question}
+                      description={c.affects}
+                      labelPosition="left"
+                      color="moss"
+                      size="md"
+                      styles={{ body: { justifyContent: "space-between" }, labelWrapper: { flex: 1 }, label: { fontWeight: 500 } }}
+                    />
+                  </Paper>
+                ))}
+              </SimpleGrid>
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion>
+
+        {/* Toolbar */}
+        <Stack gap="sm" component="section" aria-label="Filter">
+          <Box style={{ overflowX: "auto" }}>
+            <SegmentedControl
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v as StatusFilter)}
+              aria-label="Filter status"
+              radius="md"
+              color="forest"
+              data={[
+                { value: "all", label: "Semua status" },
+                { value: "belum", label: "Belum" },
+                { value: "proses", label: "Berproses" },
+                { value: "selesai", label: "Selesai" },
+              ]}
+            />
+          </Box>
+          <Group gap="sm" wrap="wrap">
+            <TextInput
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.currentTarget.value)}
+              placeholder="Cari dokumen, mis. KTP atau N1"
+              aria-label="Cari dokumen"
+              leftSection={<IconSearch size={16} />}
+              size="md"
+              style={{ flex: "1 1 260px" }}
+            />
+            <Button size="md" leftSection={<IconPlus size={18} />} onClick={() => setNewOpen(true)} style={{ flex: "0 0 auto" }}>
+              Tambah dokumen
+            </Button>
+          </Group>
+        </Stack>
+
+        {/* Daftar dokumen */}
+        <Stack gap="md" component="section" aria-label="Daftar dokumen">
+          {visibleCount === 0 && (
+            <Paper p="xl" ta="center" c="dimmed" bg="transparent" withBorder style={{ borderStyle: "dashed" }}>
+              {statusFilter === "belum" || statusFilter === "proses"
+                ? "Tidak ada dokumen di filter ini. Semua sudah selesai 🎉"
+                : "Tidak ada dokumen yang cocok dengan filter."}
+            </Paper>
+          )}
+
+          {GROUPS.map((group) => {
+            const groupDocs = docs.filter((d) => d.group === group.key && isVisible(d));
+            if (groupDocs.length === 0) return null;
+            const gp = groupProgress(docs, group.key, statuses, profile, view);
+            const isCollapsed = collapsed[group.key] ?? false;
+            return (
+              <Card key={group.key} p={0}>
+                <Group justify="space-between" gap="xs" px={{ base: "md", sm: "lg" }} py="sm" bg="beige.1" wrap="wrap">
+                  <UnstyledButton
+                    onClick={() => setCollapsed((c) => ({ ...c, [group.key]: !isCollapsed }))}
+                    aria-expanded={!isCollapsed}
+                    mih={44}
+                    className="adm-group-toggle"
+                  >
+                    <Group gap="sm" wrap="nowrap">
+                      <IconChevronDown size={18} className="adm-chevron" data-collapsed={isCollapsed || undefined} />
+                      <div>
+                        <Text fw={600} ff="heading" c="forest.8">{group.title}</Text>
+                        <Text fz="xs" c="dimmed">{group.hint} · {gp.done}/{gp.total} selesai</Text>
+                      </div>
+                    </Group>
+                  </UnstyledButton>
+                  {gp.total > gp.done && (
+                    <Button variant="default" size="xs" radius="xl" leftSection={<IconChecks size={14} />} onClick={() => markGroupDone(group.key)}>
+                      Tandai semua selesai
+                    </Button>
+                  )}
+                </Group>
+
+                <Collapse expanded={!isCollapsed}>
+                  <div className="adm-row adm-head" aria-hidden>
+                    <span>Dokumen</span>
+                    <span>Diurus di</span>
+                    <span>Status</span>
+                  </div>
+                  {groupDocs.map((doc) => {
+                    const s = statusOf(doc) ?? "belum";
+                    return (
+                      <div key={doc.id} className="adm-row">
+                        <div style={{ minWidth: 0 }}>
+                          <Anchor
+                            component="button"
+                            type="button"
+                            onClick={() => setDetailId(doc.id)}
+                            aria-label={`Buka detail: ${doc.title}`}
+                            c="forest.8"
+                            fw={500}
+                            ta="left"
+                            mih={32}
+                          >
+                            {doc.title}
+                          </Anchor>
+                          <DocMetaLine doc={doc} meta={meta[doc.id]} today={today} status={s} />
+                          <Box mt={4} hiddenFrom="lg">
+                            <HandledBadge value={doc.handledAt} code={doc.formCode} />
+                          </Box>
+                        </div>
+                        <Box visibleFrom="lg">
+                          <HandledBadge value={doc.handledAt} code={doc.formCode} />
+                        </Box>
+                        <StatusCell
+                          doc={doc}
+                          status={s}
+                          hint={view === "all" ? mixedHint(doc, statuses, profile) : undefined}
+                          lockedByProfile={doc.conditionKey !== undefined && !profile[doc.conditionKey]}
+                          onSet={(next) => setStatus(doc, next)}
+                        />
+                      </div>
+                    );
+                  })}
+                </Collapse>
+              </Card>
+            );
+          })}
+        </Stack>
+
+        {/* Milestone */}
+        <Stack gap="sm" component="section" aria-label="Pendaftaran KUA">
+          <Title order={2} fz="lg">Daftar ke KUA &amp; Bimbingan Pranikah</Title>
+          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+            {milestones.map((m) => (
+              <Card key={m.key}>
+                <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
+                  <div>
+                    <Title order={3} fz="md">{m.title}</Title>
+                    <Text fz="sm" c="dimmed" mt={4}>{m.description}</Text>
+                  </div>
+                  <StatusBadge status={m.status} />
+                </Group>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm" mt="md">
+                  <Select
+                    label="Status"
+                    value={m.status}
+                    onChange={(v) => v && setMilestoneStatus(m.key, v as MilestoneStatus)}
+                    allowDeselect={false}
+                    data={[
+                      { value: "belum", label: "Belum Mulai" },
+                      { value: "proses", label: "Sedang Berproses" },
+                      { value: "selesai", label: "Selesai" },
+                    ]}
+                  />
+                  <TextInput
+                    label="Tanggal"
+                    type="date"
+                    value={m.date}
+                    onChange={(e) => setMilestoneDate(m.key, e.currentTarget.value)}
+                    leftSection={<IconCalendar size={16} />}
+                  />
+                </SimpleGrid>
+              </Card>
+            ))}
+          </SimpleGrid>
+        </Stack>
+
+        <Stack gap="xs" pb="xl" fz="sm" c="dimmed">
+          <Text fz="sm"><b>Keterangan:</b> N1, N2, N3, N4, N6, N10 diurus di Kantor Kelurahan.</Text>
+          <Group gap="sm">
+            <Button
+              component="a"
+              href="https://simkah4.kemenag.go.id/"
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="default"
+              radius="xl"
+              rightSection={<IconExternalLink size={16} />}
             >
-              Reset semua
-            </button>
-          </p>
-        </footer>
-      </div>
+              Buka SIMKAH
+            </Button>
+          </Group>
+          <Text fz="sm">
+            Data tersimpan otomatis di browser ini.{" "}
+            <Anchor component="button" type="button" fz="sm" c="red.8" onClick={resetAll}>Reset semua</Anchor>
+          </Text>
+        </Stack>
+      </Stack>
 
       {detailDoc && (
         <DetailPanel
@@ -666,28 +655,41 @@ function AdministrasiContent() {
           onSetStatus={(s) => setStatus(detailDoc, s)}
           onMeta={(patch) => updateMeta(detailDoc.id, patch)}
           onRename={(title) => renameDoc(detailDoc.id, title)}
-          onDelete={() => {
-            if (window.confirm(`Hapus dokumen "${detailDoc.title}"?`)) {
-              deleteDoc(detailDoc.id);
-            }
-          }}
+          onDelete={() =>
+            setConfirm({
+              message: `Hapus dokumen "${detailDoc.title}"?`,
+              confirmLabel: "Hapus",
+              danger: true,
+              onConfirm: () => deleteDoc(detailDoc.id),
+            })
+          }
         />
       )}
 
-      {newOpen && <NewDocDialog onClose={() => setNewOpen(false)} onCreate={addDoc} />}
-    </main>
+      <NewDocDialog opened={newOpen} onClose={() => setNewOpen(false)} onCreate={addDoc} />
+
+      <Modal opened={confirm !== null} onClose={() => setConfirm(null)} title={<Text fw={600} ff="heading">Yakin?</Text>} size="sm" zIndex={400}>
+        <Text fz="sm">{confirm?.message}</Text>
+        <Group justify="flex-end" mt="lg" gap="sm">
+          <Button variant="default" onClick={() => setConfirm(null)}>Batal</Button>
+          <Button
+            color={confirm?.danger ? "red" : "forest"}
+            onClick={() => {
+              confirm?.onConfirm();
+              setConfirm(null);
+            }}
+          >
+            {confirm?.confirmLabel}
+          </Button>
+        </Group>
+      </Modal>
+    </Box>
   );
 }
 
 // ---- komponen kecil -------------------------------------------------------
 
-function groupProgress(
-  docs: AdminDocument[],
-  group: GroupKey,
-  statuses: StatusMap,
-  profile: AdminProfile,
-  view: View,
-) {
+function groupProgress(docs: AdminDocument[], group: GroupKey, statuses: StatusMap, profile: AdminProfile, view: View) {
   // Tab Semua = jumlah tab Pria + tab Wanita (sama seperti progress utama).
   const views: View[] = view === "all" ? ["cpp", "cpw"] : [view];
   let done = 0;
@@ -705,11 +707,7 @@ function groupProgress(
 }
 
 /** Di tab Semua: bila baru satu pihak yang selesai, sebutkan siapa (mis. "Wanita selesai"). */
-function mixedHint(
-  doc: AdminDocument,
-  statuses: StatusMap,
-  profile: AdminProfile,
-): string | undefined {
+function mixedHint(doc: AdminDocument, statuses: StatusMap, profile: AdminProfile): string | undefined {
   const cells = (["cpp", "cpw"] as Party[])
     .map((party) => ({ party, s: cellStatus(doc, party, statuses, profile) }))
     .filter((x): x is { party: Party; s: Status } => x.s !== null && x.s !== "na");
@@ -723,255 +721,90 @@ function ViewTabs({
   view,
   onChange,
   progressByView,
+  me,
 }: {
   view: View;
   onChange: (v: View) => void;
   progressByView: Record<View, Progress>;
+  me: Party;
 }) {
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const i = VIEWS.indexOf(view);
-    let next: View | null = null;
-    if (e.key === "ArrowRight") next = VIEWS[(i + 1) % VIEWS.length];
-    else if (e.key === "ArrowLeft") next = VIEWS[(i - 1 + VIEWS.length) % VIEWS.length];
-    else if (e.key === "Home") next = VIEWS[0];
-    else if (e.key === "End") next = VIEWS[VIEWS.length - 1];
-    if (next === null) return;
-    e.preventDefault();
-    onChange(next);
-    document.getElementById(`adm-tab-${next}`)?.focus();
-  }
-
   return (
-    <div
-      role="tablist"
+    <SegmentedControl
+      fullWidth
+      value={view}
+      onChange={(v) => onChange(v as View)}
       aria-label="Tampilan dokumen"
-      onKeyDown={onKeyDown}
-      className="grid gap-2 rounded-3xl bg-[var(--adm-surface)] p-1.5 ring-1 ring-[var(--adm-line)] sm:grid-cols-3"
-    >
-      {VIEWS.map((v) => {
-        const active = v === view;
+      radius="lg"
+      size="md"
+      color="forest"
+      transitionDuration={350}
+      className="adm-views"
+      data={VIEWS.map((v) => {
         const p = progressByView[v];
-        return (
-          <button
-            key={v}
-            id={`adm-tab-${v}`}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            aria-controls="adm-panel"
-            tabIndex={active ? 0 : -1}
-            onClick={() => onChange(v)}
-            className={`flex min-h-14 flex-col items-start justify-center rounded-2xl px-4 py-2 text-left transition-colors ${
-              active
-                ? "bg-[var(--adm-ink)] text-[var(--adm-bg)]"
-                : "text-[var(--adm-ink)] hover:bg-[var(--adm-bg)]"
-            }`}
-          >
-            <span className="text-sm font-semibold uppercase tracking-wide">
-              {VIEW_LABEL[v]}
-              {v === ME && <span className="ml-1 font-normal normal-case opacity-70">· kamu</span>}
-            </span>
-            <span className={`text-xs ${active ? "opacity-80" : "text-[var(--adm-ink-soft)]"}`}>
-              {p.done}/{p.total} selesai
-              {v === "all" && " · gabungan keduanya"}
-            </span>
-          </button>
-        );
+        return {
+          value: v,
+          label: (
+            <Stack gap={0} align="flex-start" py={4} px={4}>
+              <Text fz="sm" fw={600} c="inherit" lh={1.3}>
+                <Box component="span" visibleFrom="sm">{VIEW_LABEL[v]}</Box>
+                <Box component="span" hiddenFrom="sm">{VIEW_SHORT[v]}</Box>
+                {v === me && <Text span fz="xs" fw={400} opacity={0.75}> · kamu</Text>}
+              </Text>
+              <Text fz="xs" c="inherit" opacity={0.75} lh={1.3}>
+                {p.done}/{p.total} selesai
+                {v === "all" && <Box component="span" visibleFrom="sm"> · gabungan keduanya</Box>}
+              </Text>
+            </Stack>
+          ),
+        };
       })}
-    </div>
+    />
   );
 }
 
-function DocMetaLine({
-  doc,
-  meta,
-  today,
-  status,
-}: {
-  doc: AdminDocument;
-  meta: DocMeta | undefined;
-  today: string;
-  status: Status;
-}) {
+function DocMetaLine({ doc, meta, today, status }: { doc: AdminDocument; meta: DocMeta | undefined; today: string; status: Status }) {
   const days = meta?.deadline ? daysBetween(today, meta.deadline) : null;
   const overdue = days !== null && days < 0 && status !== "selesai" && status !== "na";
   const hasAny = doc.isCustom || days !== null || meta?.pic || meta?.note;
   if (!hasAny) return null;
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--adm-ink-soft)]">
-      {doc.isCustom && (
-        <span className="rounded-full bg-[var(--adm-blush)] px-2 py-0.5 font-medium text-[var(--adm-ink)]">
-          Tambahan
-        </span>
-      )}
+    <Group gap="sm" mt={4} fz="xs" c="dimmed" wrap="wrap">
+      {doc.isCustom && <Badge size="xs" color="rosy" variant="light">Tambahan</Badge>}
       {days !== null && (
-        <span className={overdue ? "font-semibold text-[var(--adm-accent)]" : ""}>
-          <span aria-hidden>⏱ </span>
-          {status === "selesai" ? "Tenggat " + meta?.deadline : deadlineLabel(days)}
-        </span>
+        <Group gap={4} c={overdue ? "red.8" : undefined} fw={overdue ? 600 : undefined} wrap="nowrap">
+          {overdue ? <IconAlertTriangle size={13} /> : <IconClock size={13} />}
+          <span>{status === "selesai" ? "Tenggat " + meta?.deadline : deadlineLabel(days)}</span>
+        </Group>
       )}
       {meta?.pic && (
-        <span>
-          <span aria-hidden>👤 </span>
-          {meta.pic}
-        </span>
+        <Group gap={4} wrap="nowrap">
+          <IconUser size={13} />
+          <span>{meta.pic}</span>
+        </Group>
       )}
       {meta?.note && (
-        <span>
-          <span aria-hidden>📝 </span>
-          Ada catatan
-        </span>
+        <Group gap={4} wrap="nowrap">
+          <IconNote size={13} />
+          <span>Ada catatan</span>
+        </Group>
       )}
-    </p>
+    </Group>
   );
 }
 
-function ProgressRing({ done, total }: { done: number; total: number }) {
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  const pct = total === 0 ? 0 : done / total;
+function CountBadge({ label, value, status }: { label: string; value: number; status: Status }) {
+  const Icon = STATUS_ICON[status];
   return (
-    <div
-      className="relative h-36 w-36 shrink-0"
-      role="img"
-      aria-label={`${done} dari ${total} dokumen selesai`}
+    <Badge
+      size="lg"
+      color={STATUS_COLOR[status]}
+      variant={status === "belum" || status === "na" ? "outline" : "light"}
+      leftSection={<Icon size={14} />}
+      fw={500}
+      style={status === "na" ? { borderStyle: "dashed" } : undefined}
     >
-      <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90">
-        <circle cx="64" cy="64" r={r} fill="none" strokeWidth="12" stroke="var(--adm-line)" />
-        <circle
-          cx="64"
-          cy="64"
-          r={r}
-          fill="none"
-          strokeWidth="12"
-          strokeLinecap="round"
-          stroke="var(--adm-sage-strong)"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - pct)}
-          style={{ transition: "stroke-dashoffset 0.4s ease" }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-semibold">{Math.round(pct * 100)}%</span>
-        <span className="text-xs text-[var(--adm-ink-soft)]">
-          {done} / {total}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function ProgressBar({ progress, label }: { progress: Progress; label: string }) {
-  const pct = progress.total === 0 ? 0 : (progress.done / progress.total) * 100;
-  return (
-    <div
-      role="progressbar"
-      aria-label={`Progress ${label}`}
-      aria-valuemin={0}
-      aria-valuemax={progress.total}
-      aria-valuenow={progress.done}
-      className="h-2.5 overflow-hidden rounded-full bg-[var(--adm-line)]"
-    >
-      <div
-        className="h-full rounded-full bg-[var(--adm-sage-strong)]"
-        style={{ width: `${pct}%`, transition: "width 0.4s ease" }}
-      />
-    </div>
-  );
-}
-
-function Chip({
-  label,
-  value,
-  status,
-}: {
-  label: string;
-  value: number;
-  status: Status;
-}) {
-  return (
-    <li className={`rounded-full px-3 py-1.5 ${STATUS_STYLE[status]}`}>
-      <span aria-hidden>{STATUS_ICON[status]} </span>
-      {label} <strong>{value}</strong>
-    </li>
-  );
-}
-
-function HandledBadge({ value, code }: { value: string; code?: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--adm-lilac)] px-2.5 py-0.5 text-xs font-medium">
-      {code && <span className="font-semibold">{code}</span>}
-      {code && <span aria-hidden>·</span>}
-      {value}
-    </span>
-  );
-}
-
-function Switch({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className="relative inline-flex h-11 w-14 shrink-0 items-center"
-    >
-      <span
-        className={`h-7 w-12 rounded-full border border-[var(--adm-line)] transition-colors ${
-          checked ? "bg-[var(--adm-sage-strong)]" : "bg-[var(--adm-line)]"
-        }`}
-      />
-      <span
-        className={`absolute left-1 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white shadow transition-transform ${
-          checked ? "translate-x-5" : ""
-        }`}
-      />
-    </button>
-  );
-}
-
-function Segmented({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: [string, string][];
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex flex-wrap gap-1 rounded-2xl bg-[var(--adm-surface)] p-1 ring-1 ring-[var(--adm-line)]"
-    >
-      {options.map(([v, text]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={`min-h-11 rounded-xl px-4 text-sm font-medium ${
-            value === v
-              ? "bg-[var(--adm-ink)] text-[var(--adm-bg)]"
-              : "text-[var(--adm-ink-soft)]"
-          }`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
+      {label} <b>{value}</b>
+    </Badge>
   );
 }
 
@@ -980,9 +813,6 @@ function StatusCell({
   status,
   hint,
   lockedByProfile,
-  menuId,
-  openMenu,
-  setOpenMenu,
   onSet,
 }: {
   doc: AdminDocument;
@@ -991,168 +821,92 @@ function StatusCell({
   hint?: string;
   /** Item kondisional yang dimatikan lewat Profil Administrasi. */
   lockedByProfile: boolean;
-  menuId: string;
-  openMenu: string | null;
-  setOpenMenu: (id: string | null) => void;
   onSet: (s: Status) => void;
 }) {
-  const open = openMenu === menuId;
-
   if (lockedByProfile) {
     return (
-      <div
-        className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm ${STATUS_STYLE.na}`}
-        title="Atur di Profil administrasi"
-      >
-        <span aria-hidden>{STATUS_ICON.na}</span>
-        <span className="text-xs">Tidak berlaku</span>
-      </div>
+      <Paper px="sm" py={10} radius="md" withBorder bg="transparent" style={{ borderStyle: "dashed" }} title="Atur di Profil administrasi">
+        <Group gap="xs" c="dimmed" fz="xs" wrap="nowrap">
+          <IconMinus size={14} />
+          <span>Tidak berlaku</span>
+        </Group>
+      </Paper>
     );
   }
 
+  const Icon = STATUS_ICON[status];
   return (
-    <div
-      className="relative"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") setOpenMenu(null);
-      }}
-    >
-      <div className="flex rounded-xl">
-        <button
-          type="button"
-          onClick={() => onSet(status === "selesai" ? "belum" : "selesai")}
-          aria-label={`${STATUS_LABEL[status]}${hint ? ` (${hint})` : ""}: ${doc.title}. Ketuk untuk ${
-            status === "selesai" ? "batalkan" : "tandai selesai"
-          }`}
-          className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-l-xl px-3 text-left text-sm ${STATUS_STYLE[status]}`}
-        >
-          <span aria-hidden className="w-4 text-center">
-            {STATUS_ICON[status]}
-          </span>
-          <span className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate font-medium">{STATUS_LABEL[status]}</span>
-            {hint && <span className="truncate text-xs opacity-80">{hint}</span>}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setOpenMenu(open ? null : menuId)}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-label={`Ubah status: ${doc.title}`}
-          className={`min-h-11 w-9 rounded-r-xl border-l border-[var(--adm-line)] ${STATUS_STYLE[status]}`}
-        >
-          <span aria-hidden>▾</span>
-        </button>
-      </div>
-
-      {open && (
-        <>
-          <button
-            type="button"
-            aria-label="Tutup menu"
-            tabIndex={-1}
-            className="fixed inset-0 z-10 cursor-default"
-            onClick={() => setOpenMenu(null)}
-          />
-          <div
-            role="menu"
-            className="absolute right-0 top-full z-20 mt-1 w-52 overflow-hidden rounded-2xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-1 shadow-lg"
+    <Button.Group className="adm-status">
+      <Button
+        variant={STATUS_VARIANT[status]}
+        color={STATUS_COLOR[status]}
+        onClick={() => onSet(status === "selesai" ? "belum" : "selesai")}
+        aria-label={`${STATUS_LABEL[status]}${hint ? ` (${hint})` : ""}: ${doc.title}. Ketuk untuk ${status === "selesai" ? "batalkan" : "tandai selesai"}`}
+        leftSection={<Icon size={16} />}
+        justify="flex-start"
+        h={44}
+        style={{ flex: 1, minWidth: 0 }}
+        c={status === "proses" ? "yellow.9" : status === "selesai" ? "moss.9" : undefined}
+      >
+        <Stack gap={0} align="flex-start" style={{ minWidth: 0 }}>
+          <Text fz="sm" fw={600} c="inherit" truncate lh={1.2}>{STATUS_LABEL[status]}</Text>
+          {hint && <Text fz={11} c="inherit" opacity={0.8} lh={1.2} truncate>{hint}</Text>}
+        </Stack>
+      </Button>
+      <Menu position="bottom-end" width={210} shadow="md" radius="md">
+        <Menu.Target>
+          <Button
+            variant={STATUS_VARIANT[status]}
+            color={STATUS_COLOR[status]}
+            px={10}
+            h={44}
+            aria-label={`Ubah status: ${doc.title}`}
+            c={status === "proses" ? "yellow.9" : status === "selesai" ? "moss.9" : undefined}
           >
-            {(["belum", "proses", "selesai", "na"] as Status[]).map((s) => (
-              <button
+            <IconChevronDown size={16} />
+          </Button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {ALL_STATUSES.map((s) => {
+            const SIcon = STATUS_ICON[s];
+            return (
+              <Menu.Item
                 key={s}
-                type="button"
                 role="menuitemradio"
                 aria-checked={status === s}
+                leftSection={<SIcon size={16} />}
                 onClick={() => onSet(s)}
-                className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm ${
-                  status === s ? "bg-[var(--adm-lilac)] font-medium" : ""
-                }`}
+                bg={status === s ? "moss.0" : undefined}
+                fw={status === s ? 600 : undefined}
               >
-                <span aria-hidden className="w-4 text-center">
-                  {STATUS_ICON[s]}
-                </span>
                 {STATUS_LABEL[s]}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+              </Menu.Item>
+            );
+          })}
+        </Menu.Dropdown>
+      </Menu>
+    </Button.Group>
   );
 }
 
 // ---- panel detail & dialog tambah ----------------------------------------
 
-/** Bottom sheet di mobile, panel samping di desktop. */
-function Sheet({
-  label,
-  onClose,
-  children,
-}: {
-  label: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
+/** Bottom sheet di HP, panel samping di desktop. */
+function Sheet({ title, onClose, opened = true, children }: { title: ReactNode; onClose: () => void; opened?: boolean; children: ReactNode }) {
+  const desktop = useMediaQuery("(min-width: 62em)");
   return (
-    <>
-      <button
-        type="button"
-        aria-label="Tutup"
-        tabIndex={-1}
-        onClick={onClose}
-        className="fixed inset-0 z-30 cursor-default bg-black/40"
-      />
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        tabIndex={-1}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
-        }}
-        className="fixed inset-x-0 bottom-0 z-40 max-h-[90vh] overflow-y-auto rounded-t-3xl border border-[var(--adm-line)] bg-[var(--adm-surface)] p-5 text-[var(--adm-ink)] shadow-2xl outline-none sm:p-6 lg:inset-y-0 lg:left-auto lg:right-0 lg:max-h-none lg:w-[440px] lg:rounded-none lg:rounded-l-3xl"
-      >
-        {children}
-      </div>
-    </>
-  );
-}
-
-function SheetHeader({
-  title,
-  onClose,
-}: {
-  title: ReactNode;
-  onClose: () => void;
-}) {
-  return (
-    <div className="mb-4 flex items-start justify-between gap-3">
-      <div className="min-w-0 flex-1">{title}</div>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Tutup"
-        className="min-h-11 min-w-11 rounded-full border border-[var(--adm-line)] text-lg"
-      >
-        <span aria-hidden>×</span>
-      </button>
-    </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block text-sm">
-      <span className="mb-1 block font-medium text-[var(--adm-ink-soft)]">{label}</span>
+    <Drawer
+      opened={opened}
+      onClose={onClose}
+      position={desktop ? "right" : "bottom"}
+      size={desktop ? 460 : "90%"}
+      radius={desktop ? 0 : "lg"}
+      title={title}
+      zIndex={300}
+      styles={{ title: { flex: 1, minWidth: 0, marginRight: 12 } }}
+    >
       {children}
-    </label>
+    </Drawer>
   );
 }
 
@@ -1191,155 +945,117 @@ function DetailPanel({
     .filter((x): x is { party: Party; s: Status } => x.s !== null);
 
   return (
-    <Sheet label={`Detail dokumen: ${doc.title}`} onClose={onClose}>
-      <SheetHeader
-        onClose={onClose}
-        title={
-          doc.isCustom ? (
-            <input
-              value={doc.title}
-              onChange={(e) => onRename(e.target.value)}
-              onBlur={(e) => {
-                if (!e.target.value.trim()) onRename("Dokumen tanpa nama");
-              }}
-              aria-label="Nama dokumen"
-              maxLength={200}
-              className={`${FIELD} text-lg font-semibold`}
-            />
-          ) : (
-            <h2 className="text-lg font-semibold leading-snug">{doc.title}</h2>
-          )
-        }
-      />
+    <Sheet
+      onClose={onClose}
+      title={
+        doc.isCustom ? (
+          <TextInput
+            value={doc.title}
+            onChange={(e) => onRename(e.currentTarget.value)}
+            onBlur={(e) => {
+              if (!e.currentTarget.value.trim()) onRename("Dokumen tanpa nama");
+            }}
+            aria-label="Nama dokumen"
+            maxLength={200}
+            size="md"
+            styles={{ input: { fontWeight: 600, fontFamily: "var(--font-poppins)" } }}
+          />
+        ) : (
+          <Text fw={600} fz="lg" ff="heading" c="forest.8" lh={1.35}>{doc.title}</Text>
+        )
+      }
+    >
+      <Stack gap="lg">
+        <Group gap="xs">
+          <HandledBadge value={doc.handledAt} code={doc.formCode} />
+          {doc.appliesTo !== "both" && <Badge size="sm" variant="light" color="yellow">{APPLIES_LABEL[doc.appliesTo]}</Badge>}
+          {doc.isCustom && <Badge size="sm" variant="light" color="rosy">Tambahan</Badge>}
+          <StatusBadge status={status} size="sm" />
+        </Group>
 
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <HandledBadge value={doc.handledAt} code={doc.formCode} />
-        {doc.appliesTo !== "both" && (
-          <span className="rounded-full bg-[var(--adm-butter)] px-2.5 py-0.5 text-xs font-medium">
-            {APPLIES_LABEL[doc.appliesTo]}
-          </span>
-        )}
-        {doc.isCustom && (
-          <span className="rounded-full bg-[var(--adm-blush)] px-2.5 py-0.5 text-xs font-medium">
-            Tambahan
-          </span>
-        )}
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>
-          {STATUS_ICON[status]} {STATUS_LABEL[status]}
-        </span>
-      </div>
-
-      <div className="space-y-4">
         {locked ? (
-          <p className="rounded-xl bg-[var(--adm-bg)] p-3 text-sm text-[var(--adm-ink-soft)]">
-            Dokumen ini tidak berlaku untuk kalian. Aktifkan di{" "}
-            <strong>Profil administrasi</strong> jika ternyata dibutuhkan.
-          </p>
+          <Paper p="sm" radius="md" bg="beige.1">
+            <Text fz="sm" c="dimmed">
+              Dokumen ini tidak berlaku untuk kalian. Aktifkan di <b>Profil administrasi</b> jika ternyata dibutuhkan.
+            </Text>
+          </Paper>
         ) : (
-          <Field label={view === "all" ? "Status (gabungan)" : `Status — ${VIEW_LABEL[view]}`}>
-            <select
-              value={status}
-              onChange={(e) => onSetStatus(e.target.value as Status)}
-              className={FIELD}
-            >
-              {(["belum", "proses", "selesai", "na"] as Status[]).map((opt) => (
-                <option key={opt} value={opt}>
-                  {STATUS_LABEL[opt]}
-                </option>
-              ))}
-            </select>
-            {view === "all" && (
-              <span className="mt-1 block text-xs text-[var(--adm-ink-soft)]">
-                Mengubah status di tampilan Semua mengubah keduanya sekaligus.
-                {breakdown.length > 1 && (
-                  <>
-                    {" "}
-                    Saat ini: {VIEW_LABEL.cpp} {STATUS_LABEL[breakdown[0].s]} ·{" "}
-                    {VIEW_LABEL.cpw} {STATUS_LABEL[breakdown[1].s]}.
-                  </>
-                )}
-              </span>
-            )}
-          </Field>
+          <Select
+            label={view === "all" ? "Status (gabungan)" : `Status · ${VIEW_LABEL[view]}`}
+            value={status}
+            onChange={(v) => v && onSetStatus(v as Status)}
+            allowDeselect={false}
+            comboboxProps={{ zIndex: 350 }}
+            data={ALL_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
+            description={
+              view === "all"
+                ? `Mengubah status di tampilan Semua mengubah keduanya sekaligus.${
+                    breakdown.length > 1
+                      ? ` Saat ini: ${VIEW_LABEL.cpp} ${STATUS_LABEL[breakdown[0].s]} · ${VIEW_LABEL.cpw} ${STATUS_LABEL[breakdown[1].s]}.`
+                      : ""
+                  }`
+                : undefined
+            }
+            inputWrapperOrder={["label", "input", "description"]}
+          />
         )}
 
-        <Field label="Tenggat">
-          <input
-            type="date"
-            value={meta.deadline}
-            onChange={(e) => onMeta({ deadline: e.target.value })}
-            className={FIELD}
-          />
-          {days !== null && (
-            <span
-              className={`mt-1 block text-xs ${
-                days < 0 && status !== "selesai"
-                  ? "font-semibold text-[var(--adm-accent)]"
-                  : "text-[var(--adm-ink-soft)]"
-              }`}
-            >
-              {deadlineLabel(days)}
-            </span>
+        <TextInput
+          label="Tenggat"
+          type="date"
+          value={meta.deadline}
+          onChange={(e) => onMeta({ deadline: e.currentTarget.value })}
+          leftSection={<IconCalendar size={16} />}
+          description={
+            days !== null ? (
+              <Text span fz="xs" c={days < 0 && status !== "selesai" ? "red.8" : "dimmed"} fw={days < 0 && status !== "selesai" ? 600 : 400}>
+                {deadlineLabel(days)}
+              </Text>
+            ) : undefined
+          }
+          inputWrapperOrder={["label", "input", "description"]}
+        />
+
+        <TextInput
+          label="PIC (yang mengurus)"
+          value={meta.pic}
+          onChange={(e) => onMeta({ pic: e.currentTarget.value })}
+          placeholder="Mis. Ibu, Kak Rani"
+          maxLength={80}
+          leftSection={<IconUser size={16} />}
+        />
+
+        <Textarea
+          label="Catatan"
+          value={meta.note}
+          onChange={(e) => onMeta({ note: e.currentTarget.value })}
+          placeholder="Mis. KTP bapak masih dibawa Ibu"
+          maxLength={1000}
+          autosize
+          minRows={4}
+        />
+
+        <Group justify="space-between" gap="sm" mt="sm">
+          {doc.isCustom ? (
+            <Button variant="outline" color="red" onClick={onDelete}>Hapus dokumen</Button>
+          ) : (
+            <Text fz="xs" c="dimmed" maw={240}>Dokumen bawaan tidak bisa dihapus, hanya ditandai Tidak berlaku.</Text>
           )}
-        </Field>
-
-        <Field label="PIC (yang mengurus)">
-          <input
-            type="text"
-            value={meta.pic}
-            onChange={(e) => onMeta({ pic: e.target.value })}
-            placeholder="Mis. Ibu, Kak Rani"
-            maxLength={80}
-            className={FIELD}
-          />
-        </Field>
-
-        <Field label="Catatan">
-          <textarea
-            value={meta.note}
-            onChange={(e) => onMeta({ note: e.target.value })}
-            placeholder="Mis. KTP bapak masih dibawa Ibu"
-            maxLength={1000}
-            rows={4}
-            className={`${FIELD} py-2`}
-          />
-        </Field>
-      </div>
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        {doc.isCustom ? (
-          <button
-            type="button"
-            onClick={onDelete}
-            className="min-h-11 rounded-xl border border-[var(--adm-accent)] px-4 text-sm font-medium text-[var(--adm-accent)]"
-          >
-            Hapus dokumen
-          </button>
-        ) : (
-          <span className="text-xs text-[var(--adm-ink-soft)]">
-            Dokumen bawaan tidak bisa dihapus, hanya ditandai Tidak berlaku.
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 rounded-xl bg-[var(--adm-ink)] px-5 text-sm font-medium text-[var(--adm-bg)]"
-        >
-          Selesai
-        </button>
-      </div>
+          <Button onClick={onClose}>Selesai</Button>
+        </Group>
+      </Stack>
     </Sheet>
   );
 }
 
 function NewDocDialog({
+  opened,
   onClose,
   onCreate,
 }: {
+  opened: boolean;
   onClose: () => void;
-  onCreate: (
-    input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">,
-  ) => void;
+  onCreate: (input: Pick<AdminDocument, "title" | "group" | "handledAt" | "appliesTo">) => void;
 }) {
   const [title, setTitle] = useState("");
   const [group, setGroup] = useState<GroupKey>("pendaftaran");
@@ -1347,87 +1063,62 @@ function NewDocDialog({
   const [appliesTo, setAppliesTo] = useState<AdminDocument["appliesTo"]>("both");
   const trimmed = title.trim();
 
+  function close() {
+    setTitle("");
+    onClose();
+  }
+
   return (
-    <Sheet label="Tambah dokumen" onClose={onClose}>
-      <SheetHeader
-        onClose={onClose}
-        title={<h2 className="text-lg font-semibold">Tambah dokumen</h2>}
-      />
+    <Sheet opened={opened} onClose={close} title={<Text fw={600} fz="lg" ff="heading" c="forest.8">Tambah dokumen</Text>}>
       <form
-        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!trimmed) return;
           onCreate({ title: trimmed, group, handledAt, appliesTo });
+          setTitle("");
         }}
       >
-        <Field label="Nama dokumen">
-          <input
-            type="text"
+        <Stack gap="md">
+          <TextInput
+            label="Nama dokumen"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => setTitle(e.currentTarget.value)}
             placeholder="Mis. Surat keterangan domisili"
             maxLength={200}
             required
-            className={FIELD}
+            data-autofocus
           />
-        </Field>
-        <Field label="Kelompok">
-          <select
+          <Select
+            label="Kelompok"
             value={group}
-            onChange={(e) => setGroup(e.target.value as GroupKey)}
-            className={FIELD}
-          >
-            {GROUPS.map((g) => (
-              <option key={g.key} value={g.key}>
-                {g.title}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Diurus di">
-          <select
+            onChange={(v) => v && setGroup(v as GroupKey)}
+            allowDeselect={false}
+            comboboxProps={{ zIndex: 350 }}
+            data={GROUPS.map((g) => ({ value: g.key, label: g.title }))}
+          />
+          <Select
+            label="Diurus di"
             value={handledAt}
-            onChange={(e) => setHandledAt(e.target.value as HandledAt)}
-            className={FIELD}
-          >
-            {HANDLED_OPTIONS.map((h) => (
-              <option key={h} value={h}>
-                {h}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Muncul di tampilan">
-          <select
+            onChange={(v) => v && setHandledAt(v as HandledAt)}
+            allowDeselect={false}
+            comboboxProps={{ zIndex: 350 }}
+            data={HANDLED_OPTIONS}
+          />
+          <Select
+            label="Muncul di tampilan"
             value={appliesTo}
-            onChange={(e) => setAppliesTo(e.target.value as AdminDocument["appliesTo"])}
-            className={FIELD}
-          >
-            {(Object.keys(APPLIES_LABEL) as AdminDocument["appliesTo"][]).map((k) => (
-              <option key={k} value={k}>
-                {APPLIES_LABEL[k]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <div className="flex justify-end gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-11 rounded-xl border border-[var(--adm-line)] px-4 text-sm font-medium"
-          >
-            Batal
-          </button>
-          <button
-            type="submit"
-            disabled={!trimmed}
-            className="min-h-11 rounded-xl bg-[var(--adm-ink)] px-5 text-sm font-medium text-[var(--adm-bg)] disabled:opacity-40"
-          >
-            Tambah
-          </button>
-        </div>
+            onChange={(v) => v && setAppliesTo(v as AdminDocument["appliesTo"])}
+            allowDeselect={false}
+            comboboxProps={{ zIndex: 350 }}
+            data={(Object.keys(APPLIES_LABEL) as AdminDocument["appliesTo"][]).map((k) => ({ value: k, label: APPLIES_LABEL[k] }))}
+          />
+          <Group justify="flex-end" gap="sm" mt="xs">
+            <Button variant="default" onClick={close}>Batal</Button>
+            <Button type="submit" disabled={!trimmed}>Tambah</Button>
+          </Group>
+        </Stack>
       </form>
     </Sheet>
   );
 }
+

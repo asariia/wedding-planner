@@ -1,6 +1,5 @@
 "use client";
 
-import "@mantine/core/styles.css";
 import "./checklist.css";
 
 import {
@@ -13,7 +12,6 @@ import {
   Checkbox,
   Divider,
   Group,
-  MantineProvider,
   Menu,
   Modal,
   Paper,
@@ -28,10 +26,8 @@ import {
   Textarea,
   Title,
   UnstyledButton,
-  createTheme,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { Instrument_Serif } from "next/font/google";
 import { useRef, useState, useSyncExternalStore } from "react";
 import {
   DONE,
@@ -47,30 +43,15 @@ import {
   type Status,
 } from "./data";
 
-const display = Instrument_Serif({ subsets: ["latin"], weight: "400" });
 // Judul modal sudah dibungkus <h2> oleh Mantine, jadi cukup span bergaya (bukan <Title>) supaya tidak ada h3 di dalam h2.
-const modalTitle = { fontFamily: `${display.style.fontFamily}, Georgia, serif`, fontSize: 26 } as const;
-
-const theme = createTheme({
-  primaryColor: "rose",
-  primaryShade: { light: 6, dark: 4 },
-  defaultRadius: "md",
-  fontFamily: "var(--font-geist-sans), system-ui, sans-serif",
-  headings: { fontFamily: `${display.style.fontFamily}, Georgia, serif`, fontWeight: "400" },
-  components: {
-    Badge: Badge.extend({ defaultProps: { tt: "none", fw: 600 } }),
-  },
-  colors: {
-    rose: ["#fdf0f2", "#f6d9dc", "#eebbc2", "#e49aa6", "#d97a8a", "#cb5f72", "#b5485a", "#9a3a4a", "#7a2f3b", "#5c222c"],
-  },
-});
+const modalTitle = { fontFamily: "var(--font-poppins), system-ui, sans-serif", fontWeight: 600, fontSize: 20 } as const;
 
 const STATUS_COLOR: Record<Status, string> = {
   "Belum Mulai": "gray",
-  "Cari Referensi": "violet",
-  "Hubungi Vendor": "yellow",
-  "On Progress": "pink",
-  Selesai: "green",
+  "Cari Referensi": "midnight",
+  "Hubungi Vendor": "beige",
+  "On Progress": "rosy",
+  Selesai: "moss",
 };
 
 type View = "list" | "card";
@@ -107,8 +88,8 @@ function CountdownBadge({ item, today }: { item: Item; today: Date }) {
   if (item.status === DONE || !item.deadline) return null;
   const d = daysUntil(item.deadline, today);
   if (d < 0) return <Badge color="red" variant="light">Terlambat {Math.abs(d)} hari</Badge>;
-  if (d === 0) return <Badge color="orange" variant="light">Hari ini</Badge>;
-  if (d <= 7) return <Badge color="yellow" variant="light">H-{d}</Badge>;
+  if (d === 0) return <Badge color="rosy" variant="light">Hari ini</Badge>;
+  if (d <= 7) return <Badge color="beige" variant="light">H-{d}</Badge>;
   return <Badge color="gray" variant="light">H-{d}</Badge>;
 }
 
@@ -201,8 +182,8 @@ function Summary({ items, today }: { items: Item[]; today: Date }) {
     <Stack gap="md" component="section" aria-label="Ringkasan">
       <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="md">
         <StatTile label="Total kebutuhan" value={total} hint={`di ${new Set(items.map((i) => i.categoryId)).size} kategori`} color="gray" />
-        <StatTile label="Selesai" value={done} hint={`${pct}% dari total`} color="green" />
-        <StatTile label="Belum selesai" value={total - done} hint="masih perlu dikerjakan" color="blue" />
+        <StatTile label="Selesai" value={done} hint={`${pct}% dari total`} color="moss" />
+        <StatTile label="Belum selesai" value={total - done} hint="masih perlu dikerjakan" color="midnight" />
         <StatTile label="Terlambat" value={late} hint={late ? "lewat dari deadline" : "tidak ada yang terlambat"} color="red" alert={late > 0} />
       </SimpleGrid>
 
@@ -214,7 +195,7 @@ function Summary({ items, today }: { items: Item[]; today: Date }) {
               size={88}
               thickness={9}
               roundCaps
-              sections={[{ value: pct, color: "rose" }]}
+              sections={[{ value: pct, color: "moss" }]}
               label={<Text ta="center" fw={700} fz="md">{pct}%</Text>}
               style={{ flex: "none" }}
             />
@@ -247,7 +228,7 @@ function Summary({ items, today }: { items: Item[]; today: Date }) {
 function FilterBar({ items, today, filter, onChange }: { items: Item[]; today: Date; filter: Filter; onChange: (f: Filter) => void }) {
   const count = (f: Filter) => (f === "all" ? items.length : f === "late" ? items.filter((i) => isLate(i, today)).length : items.filter((i) => i.status === f).length);
   const chips: { key: Filter; label: string; color: string }[] = [
-    { key: "all", label: "Semua", color: "rose" },
+    { key: "all", label: "Semua", color: "forest" },
     ...STATUSES.map((s) => ({ key: s as Filter, label: s, color: STATUS_COLOR[s] })),
     { key: "late", label: "Terlambat", color: "red" },
   ];
@@ -504,7 +485,7 @@ function ReferencesEditor({
             <Stack gap={6}>
               <Group gap={8}>
                 <Text fw={600} style={{ overflowWrap: "anywhere" }}>{r.name}</Text>
-                {chosen && <Badge color="green" variant="light">Vendor terpilih</Badge>}
+                {chosen && <Badge color="moss" variant="light">Vendor terpilih</Badge>}
               </Group>
               {(r.contact || r.social) && (
                 <Group gap="xs" fz="sm" c="dimmed">
@@ -660,7 +641,7 @@ function ItemModal({
               <Accordion.Control>
                 <Group gap="xs">
                   <Text fw={600}>Vendor &amp; catatan</Text>
-                  {vendor && <Badge variant="light" color="green" maw={180}>{vendor}</Badge>}
+                  {vendor && <Badge variant="light" color="moss" maw={180}>{vendor}</Badge>}
                 </Group>
               </Accordion.Control>
               <Accordion.Panel>
@@ -865,13 +846,7 @@ function CategoryModal({
 
 /* ---------- kerangka aplikasi ---------- */
 
-const NAV = ["Home", "Checklist", "Budget", "Tamu", "Lainnya"];
 
-function NavItems() {
-  return NAV.map((n) => (
-    <span key={n} className={n === "Checklist" ? "ck-navOn" : "ck-navOff"} aria-current={n === "Checklist" ? "page" : undefined}>{n}</span>
-  ));
-}
 
 /* ---------- halaman ---------- */
 
@@ -947,17 +922,12 @@ export default function ChecklistApp() {
   const editing = modal?.type === "item" && modal.id ? items.find((i) => i.id === modal.id) ?? null : null;
 
   return (
-    <MantineProvider theme={theme} defaultColorScheme="auto">
+    <>
       <div className="ck-root">
-        <aside className="ck-sidebar" aria-label="Navigasi">
-          <Title order={2} className="ck-brand">Wedding Planner</Title>
-          <nav><NavItems /></nav>
-        </aside>
-
         <main className="ck-main">
           <Stack gap={4}>
-            <Text fz="xs" tt="uppercase" lts="0.08em" c="dimmed">Persiapan pernikahan</Text>
-            <Title order={1} fz={{ base: 34, sm: 44 }} lh={1.05}>Wedding Checklist</Title>
+            <Text className="eyebrow">Persiapan pernikahan</Text>
+            <Title order={1} fz={{ base: 30, sm: 40 }} fw={300} lts="-0.01em">Wedding Checklist</Title>
             <Text c="dimmed" maw={560}>Semua yang perlu disiapkan, di satu tempat. Data di bawah adalah contoh untuk preview.</Text>
           </Stack>
 
@@ -997,8 +967,6 @@ export default function ChecklistApp() {
           )}
         </main>
 
-        <nav className="ck-bottomNav" aria-label="Navigasi"><NavItems /></nav>
-
         <div style={{ position: "fixed", left: 0, right: 0, bottom: 92, display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 400 }} role="status" aria-live="polite">
           {toast && <Paper shadow="md" radius="xl" px="md" py={8} bg="var(--mantine-color-dark-7)" c="white" fz="sm">{toast}</Paper>}
         </div>
@@ -1019,6 +987,6 @@ export default function ChecklistApp() {
           />
         )}
       </div>
-    </MantineProvider>
+    </>
   );
 }

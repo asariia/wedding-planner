@@ -1,6 +1,41 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import {
+  Accordion,
+  ActionIcon,
+  Badge,
+  Box,
+  Button,
+  Card,
+  Checkbox,
+  Collapse,
+  Group,
+  Modal,
+  NumberInput,
+  Paper,
+  Progress,
+  ScrollArea,
+  Select,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Textarea,
+  ThemeIcon,
+  Title,
+  UnstyledButton,
+} from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import {
+  IconChevronDown,
+  IconCoin,
+  IconPencil,
+  IconPlus,
+  IconSettings,
+  IconTrash,
+} from "@tabler/icons-react";
+import { useMemo, useState } from "react";
 import {
   mockBudgetItems,
   mockBudgetSetup,
@@ -19,30 +54,69 @@ import {
   type PaymentMethod,
 } from "@/lib/mock-data";
 import { formatRupiah, formatDate } from "@/lib/format";
+import "./budget.css";
 
-const STATUS_COLORS: Record<PaymentStatus, string> = {
-  "Belum Dibayar": "bg-red-50 text-danger border-red-200",
-  DP: "bg-amber-50 text-warning border-amber-200",
-  Lunas: "bg-emerald-50 text-success border-emerald-200",
+const STATUS_COLOR: Record<PaymentStatus, string> = {
+  "Belum Dibayar": "rosy",
+  DP: "midnight",
+  Lunas: "moss",
 };
 
-const URGENCY_BORDER: Record<string, string> = {
-  overdue: "border-l-4 border-l-danger",
-  warning: "border-l-4 border-l-warning",
-  normal: "",
-};
+const NUM = { fontVariantNumeric: "tabular-nums" } as const;
 
-// ─── Summary Card ───
-function SummaryCard({ label, value, color }: { label: string; value: string; color?: string }) {
+// Id unik dibuat di luar render supaya komponen tetap murni.
+let idSeq = 0;
+const newId = () => `${Date.now().toString(36)}-${++idSeq}`;
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+function Money({ label, value, onChange, hint }: { label: string; value: number; onChange: (v: number) => void; hint?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <p className="text-xs text-ink-lighter font-medium uppercase tracking-wide mb-1">{label}</p>
-      <p className={`text-lg lg:text-xl font-semibold ${color || "text-ink"}`}>{value}</p>
-    </div>
+    <NumberInput
+      label={label}
+      description={hint}
+      inputWrapperOrder={["label", "input", "description"]}
+      value={value}
+      onChange={(v) => onChange(typeof v === "number" ? v : 0)}
+      min={0}
+      allowNegative={false}
+      allowDecimal={false}
+      thousandSeparator="."
+      decimalSeparator=","
+      prefix="Rp "
+      hideControls
+      styles={{ input: NUM }}
+    />
   );
 }
 
-// ─── Budget Setup Modal ───
+function BudgetModal({ opened, onClose, title, size = "lg", children }: { opened: boolean; onClose: () => void; title: React.ReactNode; size?: string; children: React.ReactNode }) {
+  const mobile = useMediaQuery("(max-width: 47.99em)");
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      size={size}
+      fullScreen={!!mobile}
+      centered
+      zIndex={300}
+      title={<Text fw={500} fz="xl" ff="heading" c="forest.8">{title}</Text>}
+      transitionProps={{ transition: "fade", duration: 160 }}
+    >
+      {children}
+    </Modal>
+  );
+}
+
+function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
+  return (
+    <Card p="md">
+      <Text className="eyebrow" mb={4}>{label}</Text>
+      <Text fz={{ base: "md", lg: "lg" }} ff="heading" fw={500} c={color ?? "forest.8"} style={NUM}>{value}</Text>
+    </Card>
+  );
+}
+
+// ─── Setup ───
 function BudgetSetupModal({
   setup,
   customCategories,
@@ -52,24 +126,18 @@ function BudgetSetupModal({
   setup: BudgetSetup;
   customCategories: string[];
   onSave: (setup: BudgetSetup) => void;
-  onClose?: () => void;
+  onClose: () => void;
 }) {
   const allCategories = [...DEFAULT_CATEGORIES, ...customCategories];
   const [targetBudget, setTargetBudget] = useState(setup.targetBudget);
   const [allocations, setAllocations] = useState<CategoryAllocation[]>(
-    setup.isSetupDone
-      ? setup.allocations
-      : createEvenAllocations(targetBudget, allCategories)
+    setup.isSetupDone ? setup.allocations : createEvenAllocations(targetBudget, allCategories),
   );
 
   function handleTargetChange(val: number) {
     setTargetBudget(val);
     setAllocations((prev) =>
-      prev.map((a) => ({
-        ...a,
-        alokasiAwal: Math.round((a.proporsi / 100) * val),
-        alokasiSaatIni: Math.round((a.proporsi / 100) * val),
-      }))
+      prev.map((a) => ({ ...a, alokasiAwal: Math.round((a.proporsi / 100) * val), alokasiSaatIni: Math.round((a.proporsi / 100) * val) })),
     );
   }
 
@@ -78,123 +146,81 @@ function BudgetSetupModal({
       prev.map((a) =>
         a.kategori === kategori
           ? { ...a, proporsi, alokasiAwal: Math.round((proporsi / 100) * targetBudget), alokasiSaatIni: Math.round((proporsi / 100) * targetBudget) }
-          : a
-      )
+          : a,
+      ),
     );
   }
 
   const totalProporsi = allocations.reduce((s, a) => s + a.proporsi, 0);
   const totalAlokasi = allocations.reduce((s, a) => s + a.alokasiSaatIni, 0);
-
-  function handleDistributeEvenly() {
-    setAllocations(createEvenAllocations(targetBudget, allCategories));
-  }
+  const offBy = Math.abs(totalProporsi - 100);
 
   return (
-    <>
-      <div className="fixed inset-0 bg-black/30 z-40" onClick={onClose} />
-      <div className="fixed inset-x-0 bottom-0 lg:inset-0 lg:flex lg:items-center lg:justify-center z-50">
-        <div className="bg-card rounded-t-2xl lg:rounded-2xl w-full lg:max-w-2xl max-h-[90vh] overflow-y-auto shadow-xl">
-          <div className="sticky top-0 bg-card border-b border-border px-5 py-4 flex items-center justify-between rounded-t-2xl z-10">
-            <h2 className="font-serif text-lg text-ink">
-              {setup.isSetupDone ? "Edit Budget & Proporsi" : "Setup Budget Pernikahan"}
-            </h2>
-            {onClose && (
-              <button onClick={onClose} className="text-ink-lighter hover:text-ink text-xl leading-none">✕</button>
-            )}
-          </div>
+    <BudgetModal opened onClose={onClose} title={setup.isSetupDone ? "Edit Budget & Proporsi" : "Setup Budget Pernikahan"} size="xl">
+      <Stack gap="lg">
+        <Money label="Target budget total" value={targetBudget} onChange={handleTargetChange} />
 
-          <div className="p-5 space-y-5">
-            {/* Target budget */}
-            <div>
-              <label className="block text-sm font-semibold text-ink mb-2">Target Budget Total</label>
-              <input
-                type="number"
-                value={targetBudget}
-                onChange={(e) => handleTargetChange(parseInt(e.target.value) || 0)}
-                className="w-full border border-border rounded-lg px-4 py-3 text-lg font-mono bg-background text-ink"
-                placeholder="150000000"
-              />
-              <p className="text-xs text-ink-lighter mt-1">{formatRupiah(targetBudget)}</p>
-            </div>
-
-            {/* Proporsi */}
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <label className="text-sm font-semibold text-ink">Proporsi per Kategori</label>
-                <button
-                  onClick={handleDistributeEvenly}
-                  className="text-xs text-ink-light hover:text-ink underline"
-                >
-                  Bagi rata
-                </button>
-              </div>
-
-              <div className="rounded-lg border border-border overflow-hidden">
-                <div className="grid grid-cols-[1fr_80px_auto] gap-0 text-xs font-medium text-ink-light bg-background px-3 py-2 border-b border-border">
-                  <span>Kategori</span>
-                  <span className="text-center">%</span>
-                  <span className="text-right min-w-[100px]">Alokasi</span>
-                </div>
-                <div className="max-h-[300px] overflow-y-auto divide-y divide-border">
+        <div>
+          <Group justify="space-between" mb="xs">
+            <Text fw={500} fz="sm">Proporsi per kategori</Text>
+            <Button variant="subtle" size="compact-sm" onClick={() => setAllocations(createEvenAllocations(targetBudget, allCategories))}>Bagi rata</Button>
+          </Group>
+          <Paper withBorder radius="md" bg="white">
+            <ScrollArea.Autosize mah={320}>
+              <Table verticalSpacing="xs" stickyHeader>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Kategori</Table.Th>
+                    <Table.Th w={96} ta="center">%</Table.Th>
+                    <Table.Th ta="right">Alokasi</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
                   {allocations.map((a) => (
-                    <div key={a.kategori} className="grid grid-cols-[1fr_80px_auto] gap-0 items-center px-3 py-2">
-                      <span className="text-sm text-ink truncate">{a.kategori}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        step={0.5}
-                        value={a.proporsi}
-                        onChange={(e) => handleProporsiChange(a.kategori, parseFloat(e.target.value) || 0)}
-                        className="w-16 mx-auto border border-border rounded px-2 py-1 text-sm text-center bg-background text-ink"
-                      />
-                      <span className="text-sm font-mono text-ink-light text-right min-w-[100px]">
-                        {formatRupiah(a.alokasiSaatIni)}
-                      </span>
-                    </div>
+                    <Table.Tr key={a.kategori}>
+                      <Table.Td>{a.kategori}</Table.Td>
+                      <Table.Td>
+                        <NumberInput
+                          size="xs"
+                          aria-label={`Proporsi ${a.kategori}`}
+                          value={a.proporsi}
+                          min={0}
+                          max={100}
+                          step={0.5}
+                          decimalScale={1}
+                          hideControls
+                          onChange={(v) => handleProporsiChange(a.kategori, typeof v === "number" ? v : 0)}
+                          styles={{ input: { textAlign: "center" } }}
+                        />
+                      </Table.Td>
+                      <Table.Td ta="right" c="dimmed" style={{ ...NUM, whiteSpace: "nowrap" }}>{formatRupiah(a.alokasiSaatIni)}</Table.Td>
+                    </Table.Tr>
                   ))}
-                </div>
-              </div>
-
-              {/* Totals */}
-              <div className="flex justify-between mt-3 text-sm">
-                <span className={`font-medium ${Math.abs(totalProporsi - 100) > 0.5 ? "text-danger" : "text-success"}`}>
-                  Total: {totalProporsi.toFixed(1)}%
-                </span>
-                <span className={`font-mono ${totalAlokasi > targetBudget ? "text-danger" : "text-ink-light"}`}>
-                  {formatRupiah(totalAlokasi)} / {formatRupiah(targetBudget)}
-                </span>
-              </div>
-              {Math.abs(totalProporsi - 100) > 0.5 && (
-                <p className="text-xs text-danger mt-1">
-                  Total proporsi harus mendekati 100%. Sisa: {(100 - totalProporsi).toFixed(1)}%
-                </p>
-              )}
-            </div>
-
-            <button
-              onClick={() =>
-                onSave({
-                  targetBudget,
-                  isSetupDone: true,
-                  allocations,
-                  reallocations: setup.reallocations,
-                })
-              }
-              disabled={Math.abs(totalProporsi - 100) > 1}
-              className="w-full py-3 bg-ink text-white rounded-lg font-medium text-sm hover:bg-ink-light transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {setup.isSetupDone ? "Simpan Perubahan" : "Mulai Kelola Budget"}
-            </button>
-          </div>
+                </Table.Tbody>
+              </Table>
+            </ScrollArea.Autosize>
+          </Paper>
+          <Group justify="space-between" mt="xs" fz="sm">
+            <Text fz="sm" fw={500} c={offBy > 0.5 ? "red.7" : "moss.8"}>Total: {totalProporsi.toFixed(1)}%</Text>
+            <Text fz="sm" c={totalAlokasi > targetBudget ? "red.7" : "dimmed"} style={NUM}>{formatRupiah(totalAlokasi)} / {formatRupiah(targetBudget)}</Text>
+          </Group>
+          {offBy > 0.5 && <Text fz="xs" c="red.7" mt={4}>Total proporsi harus mendekati 100%. Sisa: {(100 - totalProporsi).toFixed(1)}%</Text>}
         </div>
-      </div>
-    </>
+
+        <Button
+          fullWidth
+          size="md"
+          disabled={offBy > 1}
+          onClick={() => onSave({ targetBudget, isSetupDone: true, allocations, reallocations: setup.reallocations })}
+        >
+          {setup.isSetupDone ? "Simpan Perubahan" : "Mulai Kelola Budget"}
+        </Button>
+      </Stack>
+    </BudgetModal>
   );
 }
 
-// ─── Reallocation Modal ───
+// ─── Realokasi ───
 function ReallocationModal({
   allocations,
   items,
@@ -213,185 +239,113 @@ function ReallocationModal({
   const [nominal, setNominal] = useState(0);
   const [catatan, setCatatan] = useState("");
 
-  const eligible = allocations.filter((a) => {
-    const lunas = isCategoryFullyPaid(items, a.kategori);
-    const summary = getCategorySummary(items, a);
-    return lunas && summary.sisaKantong > 0;
-  });
-
+  const eligible = allocations.filter((a) => isCategoryFullyPaid(items, a.kategori) && getCategorySummary(items, a).sisaKantong > 0);
   const selectedFrom = allocations.find((a) => a.kategori === dari);
   const maxNominal = selectedFrom ? getCategorySummary(items, selectedFrom).sisaKantong : 0;
 
   return (
-    <>
-      <div className="fixed inset-0 bg-black/30 z-40" onClick={onClose} />
-      <div className="fixed inset-x-0 bottom-0 lg:inset-0 lg:flex lg:items-center lg:justify-center z-50">
-        <div className="bg-card rounded-t-2xl lg:rounded-2xl w-full lg:max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
-          <div className="sticky top-0 bg-card border-b border-border px-5 py-4 flex items-center justify-between rounded-t-2xl z-10">
-            <h2 className="font-serif text-lg text-ink">Pindahkan Budget</h2>
-            <button onClick={onClose} className="text-ink-lighter hover:text-ink text-xl leading-none">✕</button>
-          </div>
-          <div className="p-5 space-y-4">
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Dari Kategori (harus sudah lunas semua)</label>
-              <select
-                value={dari}
-                onChange={(e) => { setDari(e.target.value); setNominal(0); }}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink"
-              >
-                <option value="">Pilih kategori asal...</option>
-                {eligible.map((a) => (
-                  <option key={a.kategori} value={a.kategori}>
-                    {a.kategori} (sisa {formatRupiah(getCategorySummary(items, a).sisaKantong)})
-                  </option>
-                ))}
-              </select>
-              {eligible.length === 0 && (
-                <p className="text-xs text-ink-lighter mt-1">Belum ada kategori yang semua item-nya lunas dan punya sisa.</p>
-              )}
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Ke Kategori</label>
-              <select
-                value={ke}
-                onChange={(e) => setKe(e.target.value)}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink"
-              >
-                <option value="">Pilih kategori tujuan...</option>
-                {allocations.filter((a) => a.kategori !== dari).map((a) => (
-                  <option key={a.kategori} value={a.kategori}>{a.kategori}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">
-                Nominal {maxNominal > 0 && <span className="text-ink-lighter">(maks {formatRupiah(maxNominal)})</span>}
-              </label>
-              <input
-                type="number"
-                value={nominal}
-                onChange={(e) => setNominal(Math.min(parseInt(e.target.value) || 0, maxNominal))}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Catatan (opsional)</label>
-              <input
-                type="text"
-                value={catatan}
-                onChange={(e) => setCatatan(e.target.value)}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink"
-                placeholder="Alasan pindah..."
-              />
-            </div>
-            <button
-              onClick={() => onSave({
-                id: Date.now().toString(),
-                dariKategori: dari,
-                keKategori: ke,
-                nominal,
-                tanggal: new Date().toISOString().slice(0, 10),
-                catatan,
-              })}
-              disabled={!dari || !ke || nominal <= 0}
-              className="w-full py-3 bg-ink text-white rounded-lg font-medium text-sm hover:bg-ink-light transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              Pindahkan {nominal > 0 ? formatRupiah(nominal) : ""}
-            </button>
-          </div>
-        </div>
-      </div>
-    </>
+    <BudgetModal opened onClose={onClose} title="Pindahkan Budget" size="md">
+      <Stack gap="md">
+        <Select
+          label="Dari kategori (harus sudah lunas semua)"
+          placeholder="Pilih kategori asal..."
+          value={dari || null}
+          onChange={(v) => { setDari(v ?? ""); setNominal(0); }}
+          data={eligible.map((a) => ({ value: a.kategori, label: `${a.kategori} (sisa ${formatRupiah(getCategorySummary(items, a).sisaKantong)})` }))}
+          comboboxProps={{ zIndex: 400 }}
+          error={eligible.length === 0 ? "Belum ada kategori yang semua item-nya lunas dan punya sisa." : undefined}
+        />
+        <Select
+          label="Ke kategori"
+          placeholder="Pilih kategori tujuan..."
+          value={ke || null}
+          onChange={(v) => setKe(v ?? "")}
+          data={allocations.filter((a) => a.kategori !== dari).map((a) => a.kategori)}
+          comboboxProps={{ zIndex: 400 }}
+        />
+        <NumberInput
+          label="Nominal"
+          description={maxNominal > 0 ? `Maksimal ${formatRupiah(maxNominal)}` : undefined}
+          inputWrapperOrder={["label", "input", "description"]}
+          value={nominal}
+          min={0}
+          max={maxNominal}
+          clampBehavior="strict"
+          allowDecimal={false}
+          thousandSeparator="."
+          decimalSeparator=","
+          prefix="Rp "
+          hideControls
+          onChange={(v) => setNominal(typeof v === "number" ? v : 0)}
+          styles={{ input: NUM }}
+        />
+        <TextInput label="Catatan (opsional)" placeholder="Alasan pindah..." value={catatan} onChange={(e) => setCatatan(e.currentTarget.value)} />
+        <Button
+          fullWidth
+          size="md"
+          disabled={!dari || !ke || nominal <= 0}
+          onClick={() => onSave({ id: newId(), dariKategori: dari, keKategori: ke, nominal, tanggal: todayISO(), catatan })}
+        >
+          Pindahkan {nominal > 0 ? formatRupiah(nominal) : ""}
+        </Button>
+      </Stack>
+    </BudgetModal>
   );
 }
 
-// ─── Category Card ───
-function CategoryCard({
-  allocation,
-  items,
-  onReallocate,
-}: {
-  allocation: CategoryAllocation;
-  items: BudgetItem[];
-  onReallocate: (kategori: string) => void;
-}) {
+// ─── Kantong per kategori ───
+function CategoryCard({ allocation, items, onReallocate }: { allocation: CategoryAllocation; items: BudgetItem[]; onReallocate: (k: string) => void }) {
   const [open, setOpen] = useState(false);
   const summary = getCategorySummary(items, allocation);
   const allLunas = isCategoryFullyPaid(items, allocation.kategori);
-  const usagePercent = allocation.alokasiSaatIni > 0
-    ? Math.min(Math.round((summary.totalActual / allocation.alokasiSaatIni) * 100), 100)
-    : 0;
+  const usage = allocation.alokasiSaatIni > 0 ? Math.min(Math.round((summary.totalActual / allocation.alokasiSaatIni) * 100), 100) : 0;
+  const over = summary.totalActual > allocation.alokasiSaatIni;
 
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full px-4 py-3 flex items-center justify-between text-left"
-      >
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-0.5">
-            <span className="text-sm font-medium text-ink truncate">{allocation.kategori}</span>
-            {allLunas && summary.itemCount > 0 && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-success flex-shrink-0">Lunas</span>
-            )}
-            <span className="text-[10px] text-ink-lighter flex-shrink-0">{summary.itemCount} item</span>
+    <Card p={0}>
+      <UnstyledButton onClick={() => setOpen(!open)} w="100%" px="md" pt="sm" pb={8} aria-expanded={open}>
+        <Group justify="space-between" wrap="nowrap" gap="xs">
+          <div style={{ minWidth: 0 }}>
+            <Group gap={8} wrap="nowrap">
+              <Text fw={500} truncate>{allocation.kategori}</Text>
+              {allLunas && summary.itemCount > 0 && <Badge size="xs" color="moss" variant="light">Lunas</Badge>}
+              <Text fz="xs" c="dimmed" style={{ flex: "none" }}>{summary.itemCount} item</Text>
+            </Group>
+            <Group gap="md" fz="xs" c="dimmed" mt={2}>
+              <span>Budget: <Text span c="forest.8" style={NUM}>{formatRupiah(allocation.alokasiSaatIni)}</Text></span>
+              <span>Realisasi: <Text span c="forest.8" style={NUM}>{formatRupiah(summary.totalActual)}</Text></span>
+            </Group>
           </div>
-          <div className="flex items-center gap-3 text-xs">
-            <span className="text-ink-lighter">Budget: <span className="font-mono text-ink">{formatRupiah(allocation.alokasiSaatIni)}</span></span>
-            <span className="text-ink-lighter">Realisasi: <span className="font-mono text-ink">{formatRupiah(summary.totalActual)}</span></span>
-          </div>
-        </div>
-        <span className={`text-lg leading-none text-ink-lighter transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
-      </button>
-
-      {/* Progress mini bar */}
-      <div className="px-4 pb-2">
-        <div className="w-full h-1.5 bg-blush-light rounded-full overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all ${summary.totalActual > allocation.alokasiSaatIni ? "bg-danger" : "bg-sage"}`}
-            style={{ width: `${usagePercent}%` }}
-          />
-        </div>
-      </div>
-
-      {open && (
-        <div className="border-t border-border px-4 py-3 space-y-3">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div>
-              <span className="text-ink-lighter">Alokasi</span>
-              <p className="font-mono font-medium text-ink">{formatRupiah(allocation.alokasiSaatIni)}</p>
-            </div>
-            <div>
-              <span className="text-ink-lighter">Total Plan</span>
-              <p className="font-mono font-medium text-ink">{formatRupiah(summary.totalPlan)}</p>
-            </div>
-            <div>
-              <span className="text-ink-lighter">Total Actual</span>
-              <p className="font-mono font-medium text-ink">{formatRupiah(summary.totalActual)}</p>
-            </div>
-            <div>
-              <span className="text-ink-lighter">Sisa Kantong</span>
-              <p className={`font-mono font-semibold ${summary.sisaKantong < 0 ? "text-danger" : "text-success"}`}>
-                {formatRupiah(summary.sisaKantong)}
-              </p>
-            </div>
-          </div>
-
+          <IconChevronDown size={18} className="bg-chev" data-open={open || undefined} />
+        </Group>
+      </UnstyledButton>
+      <Box px="md" pb="sm">
+        <Progress value={usage} size="xs" radius="xl" color={over ? "red" : "moss"} aria-label={`Terpakai ${usage}%`} />
+      </Box>
+      <Collapse expanded={open}>
+        <Stack gap="sm" px="md" py="sm" style={{ borderTop: "1px solid var(--mantine-color-beige-3)" }}>
+          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+            {[
+              ["Alokasi", formatRupiah(allocation.alokasiSaatIni), undefined],
+              ["Total Plan", formatRupiah(summary.totalPlan), undefined],
+              ["Total Actual", formatRupiah(summary.totalActual), undefined],
+              ["Sisa Kantong", formatRupiah(summary.sisaKantong), summary.sisaKantong < 0 ? "red.7" : "moss.8"],
+            ].map(([l, v, c]) => (
+              <div key={l}>
+                <Text fz="xs" c="dimmed">{l}</Text>
+                <Text fz="sm" fw={500} c={c ?? "forest.8"} style={NUM}>{v}</Text>
+              </div>
+            ))}
+          </SimpleGrid>
           {allLunas && summary.sisaKantong > 0 && (
-            <button
-              onClick={() => onReallocate(allocation.kategori)}
-              className="text-xs px-3 py-1.5 rounded-lg border border-border text-ink-light hover:bg-blush-light transition-colors"
-            >
-              Pindahkan sisa ke kantong lain
-            </button>
+            <Box><Button variant="default" size="xs" onClick={() => onReallocate(allocation.kategori)}>Pindahkan sisa ke kantong lain</Button></Box>
           )}
-        </div>
-      )}
-    </div>
+        </Stack>
+      </Collapse>
+    </Card>
   );
 }
 
-// ─── Category Overview ───
 function CategoryOverview({
   allocations,
   items,
@@ -401,64 +355,44 @@ function CategoryOverview({
   allocations: CategoryAllocation[];
   items: BudgetItem[];
   reallocations: Reallocation[];
-  onReallocate: (kategori: string) => void;
+  onReallocate: (k: string) => void;
 }) {
-  const [visible, setVisible] = useState(false);
   const [showAll, setShowAll] = useState(false);
-
-  const categoriesWithItems = allocations.filter((a) => {
-    const s = getCategorySummary(items, a);
-    return s.itemCount > 0 || a.alokasiSaatIni > 0;
-  });
-  const displayed = showAll ? allocations : categoriesWithItems;
+  const active = allocations.filter((a) => getCategorySummary(items, a).itemCount > 0 || a.alokasiSaatIni > 0);
+  const displayed = showAll ? allocations : active;
 
   return (
-    <div className="mb-6">
-      <button
-        onClick={() => setVisible(!visible)}
-        className="flex items-center justify-between w-full mb-3"
-      >
-        <h2 className="font-serif text-base text-ink">Kantong per Kategori</h2>
-        <span className={`text-sm text-ink-lighter transition-transform ${visible ? "rotate-180" : ""}`}>▾</span>
-      </button>
-
-      {visible && (
-        <>
-          <div className="flex justify-end mb-2">
-            <button onClick={() => setShowAll(!showAll)} className="text-xs text-ink-lighter hover:text-ink underline">
-              {showAll ? `Aktif saja (${categoriesWithItems.length})` : `Semua (${allocations.length})`}
-            </button>
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {displayed.map((a) => (
-              <CategoryCard key={a.kategori} allocation={a} items={items} onReallocate={onReallocate} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {reallocations.length > 0 && (
-        <div className="mt-3 rounded-xl border border-border bg-card px-4 py-3">
-          <p className="text-xs font-medium text-ink-light mb-2">Riwayat Realokasi</p>
-          <div className="space-y-1.5">
-            {reallocations.map((r) => (
-              <div key={r.id} className="text-xs text-ink-lighter flex flex-wrap items-center gap-1">
-                <span className="text-ink font-medium">{formatRupiah(r.nominal)}</span>
-                <span>dari</span>
-                <span className="font-medium text-ink-light">{r.dariKategori}</span>
-                <span>→</span>
-                <span className="font-medium text-ink-light">{r.keKategori}</span>
-                <span>· {formatDate(r.tanggal)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+    <Accordion variant="separated" radius="lg" className="bg-acc">
+      <Accordion.Item value="kantong">
+        <Accordion.Control><Text ff="heading" fw={500} c="forest.8">Kantong per Kategori</Text></Accordion.Control>
+        <Accordion.Panel>
+          <Group justify="flex-end" mb="xs">
+            <Button variant="subtle" size="compact-xs" onClick={() => setShowAll(!showAll)}>
+              {showAll ? `Aktif saja (${active.length})` : `Semua (${allocations.length})`}
+            </Button>
+          </Group>
+          <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="sm">
+            {displayed.map((a) => <CategoryCard key={a.kategori} allocation={a} items={items} onReallocate={onReallocate} />)}
+          </SimpleGrid>
+          {reallocations.length > 0 && (
+            <Paper mt="md" p="md" radius="md" bg="beige.2">
+              <Text fz="xs" fw={600} mb="xs">Riwayat Realokasi</Text>
+              <Stack gap={4}>
+                {reallocations.map((r) => (
+                  <Text key={r.id} fz="xs" c="dimmed">
+                    <Text span fw={500} c="forest.8">{formatRupiah(r.nominal)}</Text> dari <b>{r.dariKategori}</b> → <b>{r.keKategori}</b> · {formatDate(r.tanggal)}
+                  </Text>
+                ))}
+              </Stack>
+            </Paper>
+          )}
+        </Accordion.Panel>
+      </Accordion.Item>
+    </Accordion>
   );
 }
 
-// ─── Upcoming Payments ───
+// ─── Pembayaran mendatang ───
 function UpcomingPaymentsSection({ items }: { items: BudgetItem[] }) {
   const [showAll, setShowAll] = useState(false);
   const upcoming = useMemo(() => getUpcomingPayments(items), [items]);
@@ -466,46 +400,90 @@ function UpcomingPaymentsSection({ items }: { items: BudgetItem[] }) {
   const displayed = showAll ? upcoming : upcoming.slice(0, 5);
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 lg:p-5 mb-6">
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="font-serif text-base text-ink">Pembayaran Mendatang</h2>
-        <span className="text-xs text-ink-lighter">{upcoming.length} pembayaran</span>
-      </div>
-      <div className="space-y-2">
+    <Card>
+      <Group justify="space-between" mb="sm">
+        <Title order={2} fz="lg">Pembayaran Mendatang</Title>
+        <Text fz="xs" c="dimmed">{upcoming.length} pembayaran</Text>
+      </Group>
+      <Stack gap="xs">
         {displayed.map((p, i) => {
-          let urgencyColor = "bg-sage-light text-ink-light";
-          let badgeColor = "text-ink-lighter";
-          if (p.sisaHari < 0) { urgencyColor = "bg-red-50 border border-red-200"; badgeColor = "text-danger font-semibold"; }
-          else if (p.sisaHari <= 7) { urgencyColor = "bg-amber-50 border border-amber-200"; badgeColor = "text-warning font-semibold"; }
+          const late = p.sisaHari < 0;
+          const soon = !late && p.sisaHari <= 7;
           return (
-            <div key={`${p.itemId}-${p.tahap}-${i}`} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${urgencyColor}`}>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-ink truncate">{p.itemName}</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/60 text-ink-light font-medium flex-shrink-0">{p.tahap}</span>
+            <Paper key={`${p.itemId}-${p.tahap}-${i}`} px="md" py="sm" radius="md" bg={late ? "red.0" : soon ? "rosy.0" : "beige.1"}>
+              <Group justify="space-between" wrap="nowrap" gap="md">
+                <div style={{ minWidth: 0 }}>
+                  <Group gap={8} wrap="nowrap">
+                    <Text fz="sm" fw={500} truncate>{p.itemName}</Text>
+                    <Badge size="xs" variant="white" color="forest" style={{ flex: "none" }}>{p.tahap}</Badge>
+                  </Group>
+                  <Text fz="xs" c="dimmed" truncate>{p.vendor} · {p.kategori}</Text>
                 </div>
-                <p className="text-xs text-ink-light mt-0.5">{p.vendor} · {p.kategori}</p>
-              </div>
-              <div className="text-right flex-shrink-0">
-                <p className="text-sm font-mono font-semibold text-ink">{formatRupiah(p.nominal)}</p>
-                <p className={`text-xs ${badgeColor}`}>
-                  {p.sisaHari < 0 ? `Terlambat ${Math.abs(p.sisaHari)} hari` : p.sisaHari === 0 ? "Hari ini!" : `H-${p.sisaHari} · ${formatDate(p.jatuhTempo)}`}
-                </p>
-              </div>
-            </div>
+                <div style={{ textAlign: "right", flex: "none" }}>
+                  <Text fz="sm" fw={600} c="forest.8" style={NUM}>{formatRupiah(p.nominal)}</Text>
+                  <Text fz="xs" fw={late || soon ? 600 : 400} c={late ? "red.7" : soon ? "rosy.9" : "dimmed"}>
+                    {late ? `Terlambat ${Math.abs(p.sisaHari)} hari` : p.sisaHari === 0 ? "Hari ini!" : `H-${p.sisaHari} · ${formatDate(p.jatuhTempo)}`}
+                  </Text>
+                </div>
+              </Group>
+            </Paper>
           );
         })}
-      </div>
+      </Stack>
       {upcoming.length > 5 && (
-        <button onClick={() => setShowAll(!showAll)} className="mt-3 text-xs font-medium text-ink-light hover:text-ink underline">
+        <Button variant="subtle" size="compact-sm" mt="sm" px={0} onClick={() => setShowAll(!showAll)}>
           {showAll ? "Tutup" : `Lihat semua (${upcoming.length})`}
-        </button>
+        </Button>
       )}
-    </div>
+    </Card>
   );
 }
 
-// ─── Budget Item Form (Multi-item) ───
+// ─── Form item ───
+const emptyItem = (kategori: string): BudgetItem => ({
+  id: newId(),
+  kategori,
+  item: "",
+  vendor: "",
+  qty: 1,
+  hargaSatuan: 0,
+  budgetPlan: 0,
+  actualCost: 0,
+  selisih: 0,
+  dp: { nominal: 0, jatuhTempo: "", sudahBayar: false },
+  pelunasan: { nominal: 0, jatuhTempo: "", sudahBayar: false },
+  totalTerbayar: 0,
+  sisaPembayaran: 0,
+  statusBayar: "Belum Dibayar",
+  metodeBayar: "Transfer",
+  catatan: "",
+});
+
+function StageBox({
+  title,
+  stage,
+  form,
+  update,
+}: {
+  title: string;
+  stage: "dp" | "pelunasan";
+  form: BudgetItem;
+  update: (field: string, value: string | number | boolean) => void;
+}) {
+  return (
+    <Paper withBorder radius="md" p="md" bg="white">
+      <Group justify="space-between" mb="sm">
+        <Text fw={500} fz="sm">{title}</Text>
+        <Checkbox size="xs" color="forest" label="Sudah dibayar" checked={form[stage].sudahBayar} onChange={(e) => update(`${stage}.sudahBayar`, e.currentTarget.checked)} />
+      </Group>
+      <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+        <Money label="Nominal" value={form[stage].nominal} onChange={(v) => update(`${stage}.nominal`, v)} />
+        <TextInput type="date" label="Jatuh tempo" value={form[stage].jatuhTempo} onChange={(e) => update(`${stage}.jatuhTempo`, e.currentTarget.value)} />
+      </SimpleGrid>
+    </Paper>
+  );
+}
+
 function BudgetFormModal({
   item,
   categories,
@@ -523,27 +501,7 @@ function BudgetFormModal({
   const [addedCount, setAddedCount] = useState(0);
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
-
-  const emptyItem = (): BudgetItem => ({
-    id: Date.now().toString(),
-    kategori: categories[0],
-    item: "",
-    vendor: "",
-    qty: 1,
-    hargaSatuan: 0,
-    budgetPlan: 0,
-    actualCost: 0,
-    selisih: 0,
-    dp: { nominal: 0, jatuhTempo: "", sudahBayar: false },
-    pelunasan: { nominal: 0, jatuhTempo: "", sudahBayar: false },
-    totalTerbayar: 0,
-    sisaPembayaran: 0,
-    statusBayar: "Belum Dibayar",
-    metodeBayar: "Transfer",
-    catatan: "",
-  });
-
-  const [form, setForm] = useState<BudgetItem>(item || emptyItem());
+  const [form, setForm] = useState<BudgetItem>(() => item ?? emptyItem(categories[0]));
 
   function updateField(field: string, value: string | number | boolean) {
     setForm((prev) => {
@@ -568,216 +526,136 @@ function BudgetFormModal({
     });
   }
 
-  function handleKategoriChange(val: string) {
-    if (val === "__new__") {
-      setShowNewCategory(true);
-    } else {
-      updateField("kategori", val);
-      setShowNewCategory(false);
-    }
-  }
-
   function handleAddCategory() {
-    if (newCategoryName.trim()) {
-      onAddCategory(newCategoryName.trim());
-      updateField("kategori", newCategoryName.trim());
-      setNewCategoryName("");
-      setShowNewCategory(false);
-    }
+    const name = newCategoryName.trim();
+    if (!name) return;
+    onAddCategory(name);
+    updateField("kategori", name);
+    setNewCategoryName("");
+    setShowNewCategory(false);
   }
 
-  function handleSaveAndAdd() {
-    onSave({ ...form });
-    setAddedCount((c) => c + 1);
-    setForm({ ...emptyItem(), id: Date.now().toString() });
-  }
+  const NEW = "__new__";
 
   return (
-    <>
-      <div className="fixed inset-0 bg-black/30 z-40" onClick={onClose} />
-      <div className="fixed inset-x-0 bottom-0 lg:inset-0 lg:flex lg:items-center lg:justify-center z-50">
-        <div className="bg-card rounded-t-2xl lg:rounded-2xl w-full lg:max-w-lg max-h-[90vh] overflow-y-auto shadow-xl">
-          <div className="sticky top-0 bg-card border-b border-border px-5 py-4 flex items-center justify-between rounded-t-2xl z-10">
-            <div>
-              <h2 className="font-serif text-lg text-ink">
-                {isEdit ? "Edit Item" : "Tambah Item Budget"}
-              </h2>
-              {addedCount > 0 && !isEdit && (
-                <p className="text-xs text-success">{addedCount} item ditambahkan</p>
-              )}
-            </div>
-            <button onClick={onClose} className="text-ink-lighter hover:text-ink text-xl leading-none">✕</button>
-          </div>
-
-          <div className="p-5 space-y-4">
-            {/* Kategori */}
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Kategori</label>
-              <select
-                value={showNewCategory ? "__new__" : form.kategori}
-                onChange={(e) => handleKategoriChange(e.target.value)}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink"
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-                <option value="__new__">+ Tambah Kategori Baru</option>
-              </select>
-              {showNewCategory && (
-                <div className="flex gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    className="flex-1 border border-border rounded-lg px-3 py-2 text-sm bg-background text-ink"
-                    placeholder="Nama kategori baru"
-                    autoFocus
-                  />
-                  <button onClick={handleAddCategory} className="px-3 py-2 bg-ink text-white rounded-lg text-sm">Tambah</button>
-                </div>
-              )}
-            </div>
-
-            {/* Item + Vendor */}
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Item</label>
-              <input type="text" value={form.item} onChange={(e) => updateField("item", e.target.value)}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" placeholder="Nama item" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Vendor</label>
-              <input type="text" value={form.vendor} onChange={(e) => updateField("vendor", e.target.value)}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" placeholder="Nama vendor" />
-            </div>
-
-            {/* Qty + Harga */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-ink-light mb-1">Qty</label>
-                <input type="number" value={form.qty} onChange={(e) => updateField("qty", parseInt(e.target.value) || 0)}
-                  className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-ink-light mb-1">Harga Satuan</label>
-                <input type="number" value={form.hargaSatuan} onChange={(e) => updateField("hargaSatuan", parseInt(e.target.value) || 0)}
-                  className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" />
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-butter-light p-3">
-              <p className="text-xs text-ink-light">Budget Plan (otomatis)</p>
-              <p className="text-sm font-semibold text-ink">{formatRupiah(form.qty * form.hargaSatuan)}</p>
-            </div>
-
-            {/* Actual */}
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Actual Cost</label>
-              <input type="number" value={form.actualCost} onChange={(e) => updateField("actualCost", parseInt(e.target.value) || 0)}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" />
-            </div>
-
-            {/* DP */}
-            <div className="rounded-lg border border-border p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-ink">Tahap 1: DP</h3>
-                <label className="flex items-center gap-2 text-xs text-ink-light cursor-pointer">
-                  <input type="checkbox" checked={form.dp.sudahBayar} onChange={(e) => updateField("dp.sudahBayar", e.target.checked)} className="rounded accent-sage" />
-                  Sudah Dibayar
-                </label>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-ink-light mb-1">Nominal DP</label>
-                  <input type="number" value={form.dp.nominal} onChange={(e) => updateField("dp.nominal", parseInt(e.target.value) || 0)}
-                    className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-ink-light mb-1">Jatuh Tempo DP</label>
-                  <input type="date" value={form.dp.jatuhTempo} onChange={(e) => updateField("dp.jatuhTempo", e.target.value)}
-                    className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" />
-                </div>
-              </div>
-            </div>
-
-            {/* Pelunasan */}
-            <div className="rounded-lg border border-border p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-ink">Tahap 2: Pelunasan</h3>
-                <label className="flex items-center gap-2 text-xs text-ink-light cursor-pointer">
-                  <input type="checkbox" checked={form.pelunasan.sudahBayar} onChange={(e) => updateField("pelunasan.sudahBayar", e.target.checked)} className="rounded accent-sage" />
-                  Sudah Dibayar
-                </label>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-ink-light mb-1">Nominal Pelunasan</label>
-                  <input type="number" value={form.pelunasan.nominal} onChange={(e) => updateField("pelunasan.nominal", parseInt(e.target.value) || 0)}
-                    className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-ink-light mb-1">Jatuh Tempo Pelunasan</label>
-                  <input type="date" value={form.pelunasan.jatuhTempo} onChange={(e) => updateField("pelunasan.jatuhTempo", e.target.value)}
-                    className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink" />
-                </div>
-              </div>
-            </div>
-
-            {/* Auto summary */}
-            <div className="rounded-lg bg-sage-light p-3 grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <span className="text-ink-lighter">Total Terbayar</span>
-                <p className="font-mono font-semibold text-ink">
-                  {formatRupiah((form.dp.sudahBayar ? form.dp.nominal : 0) + (form.pelunasan.sudahBayar ? form.pelunasan.nominal : 0))}
-                </p>
-              </div>
-              <div>
-                <span className="text-ink-lighter">Status</span>
-                <p className="font-semibold text-ink">
-                  {form.dp.sudahBayar && form.pelunasan.sudahBayar ? "Lunas" : form.dp.sudahBayar ? "DP" : "Belum Dibayar"}
-                </p>
-              </div>
-            </div>
-
-            {/* Metode + Catatan */}
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Metode Bayar</label>
-              <select value={form.metodeBayar} onChange={(e) => updateField("metodeBayar", e.target.value as PaymentMethod)}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink">
-                <option>Cash</option><option>Transfer</option><option>Lainnya</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-light mb-1">Catatan</label>
-              <textarea value={form.catatan} onChange={(e) => updateField("catatan", e.target.value)} rows={2}
-                className="w-full border border-border rounded-lg px-3 py-2.5 text-sm bg-background text-ink resize-none" placeholder="Catatan tambahan..." />
-            </div>
-
-            {/* Buttons */}
-            {isEdit ? (
-              <button onClick={() => { onSave(form); onClose(); }}
-                className="w-full py-3 bg-ink text-white rounded-lg font-medium text-sm hover:bg-ink-light transition-colors">
-                Simpan Perubahan
-              </button>
-            ) : (
-              <div className="flex gap-3">
-                <button onClick={handleSaveAndAdd}
-                  className="flex-1 py-3 border border-ink text-ink rounded-lg font-medium text-sm hover:bg-blush-light transition-colors">
-                  Simpan & Tambah Lagi
-                </button>
-                <button onClick={() => { onSave(form); onClose(); }}
-                  className="flex-1 py-3 bg-ink text-white rounded-lg font-medium text-sm hover:bg-ink-light transition-colors">
-                  Selesai
-                </button>
-              </div>
-            )}
-          </div>
+    <BudgetModal
+      opened
+      onClose={onClose}
+      size="lg"
+      title={
+        <>
+          {isEdit ? "Edit Item" : "Tambah Item Budget"}
+          {addedCount > 0 && !isEdit && <Text fz="xs" c="moss.8" fw={400} ff="body">{addedCount} item ditambahkan</Text>}
+        </>
+      }
+    >
+      <Stack gap="md">
+        <div>
+          <Select
+            label="Kategori"
+            value={showNewCategory ? NEW : form.kategori}
+            allowDeselect={false}
+            comboboxProps={{ zIndex: 400 }}
+            data={[...categories.map((c) => ({ value: c, label: c })), { value: NEW, label: "+ Tambah kategori baru" }]}
+            onChange={(v) => {
+              if (!v) return;
+              if (v === NEW) setShowNewCategory(true);
+              else { updateField("kategori", v); setShowNewCategory(false); }
+            }}
+          />
+          {showNewCategory && (
+            <Group gap="xs" mt="xs" wrap="nowrap">
+              <TextInput style={{ flex: 1 }} placeholder="Nama kategori baru" value={newCategoryName} onChange={(e) => setNewCategoryName(e.currentTarget.value)} data-autofocus />
+              <Button onClick={handleAddCategory}>Tambah</Button>
+            </Group>
+          )}
         </div>
-      </div>
-    </>
+
+        <TextInput label="Item" placeholder="Nama item" value={form.item} onChange={(e) => updateField("item", e.currentTarget.value)} />
+        <TextInput label="Vendor" placeholder="Nama vendor" value={form.vendor} onChange={(e) => updateField("vendor", e.currentTarget.value)} />
+
+        <SimpleGrid cols={2} spacing="sm">
+          <NumberInput label="Qty" min={0} allowDecimal={false} hideControls value={form.qty} onChange={(v) => updateField("qty", typeof v === "number" ? v : 0)} />
+          <Money label="Harga satuan" value={form.hargaSatuan} onChange={(v) => updateField("hargaSatuan", v)} />
+        </SimpleGrid>
+
+        <Paper p="sm" radius="md" bg="beige.2">
+          <Text fz="xs" c="dimmed">Budget Plan (otomatis)</Text>
+          <Text fw={600} c="forest.8" style={NUM}>{formatRupiah(form.qty * form.hargaSatuan)}</Text>
+        </Paper>
+
+        <Money label="Actual cost" value={form.actualCost} onChange={(v) => updateField("actualCost", v)} />
+
+        <StageBox title="Tahap 1: DP" stage="dp" form={form} update={updateField} />
+        <StageBox title="Tahap 2: Pelunasan" stage="pelunasan" form={form} update={updateField} />
+
+        <Paper p="sm" radius="md" bg="moss.0">
+          <SimpleGrid cols={2}>
+            <div>
+              <Text fz="xs" c="dimmed">Total terbayar</Text>
+              <Text fw={600} c="forest.8" style={NUM}>{formatRupiah(form.totalTerbayar)}</Text>
+            </div>
+            <div>
+              <Text fz="xs" c="dimmed">Status</Text>
+              <Badge color={STATUS_COLOR[form.statusBayar]} variant="light">{form.statusBayar}</Badge>
+            </div>
+          </SimpleGrid>
+        </Paper>
+
+        <Select
+          label="Metode bayar"
+          value={form.metodeBayar}
+          allowDeselect={false}
+          comboboxProps={{ zIndex: 400 }}
+          data={["Cash", "Transfer", "Lainnya"]}
+          onChange={(v) => v && updateField("metodeBayar", v as PaymentMethod)}
+        />
+        <Textarea label="Catatan" placeholder="Catatan tambahan..." autosize minRows={2} value={form.catatan} onChange={(e) => updateField("catatan", e.currentTarget.value)} />
+
+        {isEdit ? (
+          <Button fullWidth size="md" onClick={() => { onSave(form); onClose(); }}>Simpan Perubahan</Button>
+        ) : (
+          <Group grow>
+            <Button
+              variant="default"
+              size="md"
+              onClick={() => { onSave({ ...form }); setAddedCount((c) => c + 1); setForm(emptyItem(form.kategori)); }}
+            >
+              Simpan & tambah
+            </Button>
+            <Button size="md" onClick={() => { onSave(form); onClose(); }}>Selesai</Button>
+          </Group>
+        )}
+      </Stack>
+    </BudgetModal>
   );
 }
 
-// ─── Main Page ───
+// ─── Baris item ───
+function PayCell({ nominal, due, paid, onToggle }: { nominal: number; due: string; paid: boolean; onToggle: () => void }) {
+  return (
+    <Stack gap={2} align="center">
+      <Text fz="xs" style={NUM}>{formatRupiah(nominal)}</Text>
+      <Text fz="xs" c="dimmed">{formatDate(due)}</Text>
+      <Badge component="button" type="button" onClick={onToggle} size="sm" variant="light" color={paid ? "moss" : "rosy"} style={{ cursor: "pointer" }}>
+        {paid ? "Dibayar" : "Belum"}
+      </Badge>
+    </Stack>
+  );
+}
+
+function UrgencyBadge({ item }: { item: BudgetItem }) {
+  const badge = getPaymentBadge(item);
+  if (!badge) return null;
+  return <Badge size="xs" variant="light" color={getPaymentUrgency(item) === "overdue" ? "red" : "rosy"}>{badge}</Badge>;
+}
+
+function urgencyBorder(item: BudgetItem) {
+  const u = getPaymentUrgency(item);
+  return u === "overdue" ? "var(--mantine-color-red-6)" : u === "warning" ? "var(--mantine-color-rosy-4)" : undefined;
+}
+
+// ─── Halaman ───
 export default function BudgetPage() {
   const [budgetSetup, setBudgetSetup] = useState<BudgetSetup>(mockBudgetSetup);
   const [items, setItems] = useState<BudgetItem[]>(mockBudgetItems);
@@ -789,13 +667,10 @@ export default function BudgetPage() {
   const [showSetup, setShowSetup] = useState(!mockBudgetSetup.isSetupDone);
   const [showReallocation, setShowReallocation] = useState(false);
   const [reallocateFrom, setReallocateFrom] = useState<string | undefined>();
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const allCategories = [...DEFAULT_CATEGORIES, ...customCategories];
-
-  const filtered = items.filter((item) => {
-    if (filterStatus !== "Semua" && item.statusBayar !== filterStatus) return false;
-    return true;
-  });
+  const filtered = items.filter((i) => filterStatus === "Semua" || i.statusBayar === filterStatus);
 
   const totalPlan = items.reduce((s, i) => s + i.budgetPlan, 0);
   const totalActual = items.reduce((s, i) => s + i.actualCost, 0);
@@ -803,6 +678,7 @@ export default function BudgetPage() {
   const sisaTagihan = totalActual - totalTerbayar;
   const sisaTarget = budgetSetup.targetBudget - totalPlan;
   const usedCategories = [...new Set(items.map((i) => i.kategori))].sort();
+  const pctUsed = budgetSetup.targetBudget > 0 ? Math.round((totalPlan / budgetSetup.targetBudget) * 100) : 0;
 
   function handleSave(item: BudgetItem) {
     setItems((prev) => {
@@ -810,10 +686,6 @@ export default function BudgetPage() {
       if (idx >= 0) { const next = [...prev]; next[idx] = item; return next; }
       return [...prev, item];
     });
-  }
-
-  function handleDelete(id: string) {
-    setItems((prev) => prev.filter((i) => i.id !== id));
   }
 
   function handleTogglePayment(id: string, stage: "dp" | "pelunasan") {
@@ -830,7 +702,7 @@ export default function BudgetPage() {
         else if (next.dp.sudahBayar) next.statusBayar = "DP";
         else next.statusBayar = "Belum Dibayar";
         return next;
-      })
+      }),
     );
   }
 
@@ -847,271 +719,206 @@ export default function BudgetPage() {
     setShowReallocation(false);
   }
 
-  // ─── Setup not done: show setup screen ───
+  const openAdd = () => { setEditItem(null); setShowForm(true); };
+  const openEdit = (item: BudgetItem) => { setEditItem(item); setShowForm(true); };
+  const toDelete = items.find((i) => i.id === deleteId);
+
   if (!budgetSetup.isSetupDone) {
     return (
-      <div className="p-4 lg:p-8 max-w-3xl mx-auto">
-        <div className="text-center py-16">
-          <p className="text-5xl mb-4">💰</p>
-          <h1 className="font-serif text-2xl lg:text-3xl text-ink mb-2">Setup Budget Pernikahan</h1>
-          <p className="text-ink-light mb-6">Tentukan target budget dan proporsi per kategori sebelum mulai menambahkan item.</p>
-          <button
-            onClick={() => setShowSetup(true)}
-            className="px-6 py-3 bg-ink text-white rounded-lg font-medium hover:bg-ink-light transition-colors"
-          >
-            Atur Budget Sekarang
-          </button>
-        </div>
+      <Box p={{ base: "md", sm: "xl" }} maw={720} mx="auto">
+        <Stack align="center" gap="sm" py={64} ta="center">
+          <ThemeIcon size={64} radius="xl" variant="light" color="rosy"><IconCoin size={32} stroke={1.4} /></ThemeIcon>
+          <Title order={1} fz={{ base: 28, sm: 36 }} fw={300}>Setup Budget Pernikahan</Title>
+          <Text c="dimmed" maw={420}>Tentukan target budget dan proporsi per kategori sebelum mulai menambahkan item.</Text>
+          <Button size="md" mt="sm" onClick={() => setShowSetup(true)}>Atur Budget Sekarang</Button>
+        </Stack>
         {showSetup && (
-          <BudgetSetupModal
-            setup={budgetSetup}
-            customCategories={customCategories}
-            onSave={(s) => { setBudgetSetup(s); setShowSetup(false); }}
-          />
+          <BudgetSetupModal setup={budgetSetup} customCategories={customCategories} onClose={() => setShowSetup(false)} onSave={(s) => { setBudgetSetup(s); setShowSetup(false); }} />
         )}
-      </div>
+      </Box>
     );
   }
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="font-serif text-2xl lg:text-3xl text-ink">Budget Planner</h1>
-          <p className="text-sm text-ink-lighter mt-0.5">Kelola anggaran pernikahan kamu</p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={() => setShowSetup(true)}
-            className="px-3 py-2.5 border border-border rounded-lg text-sm text-ink-light hover:bg-blush-light transition-colors">
-            ⚙️ <span className="hidden sm:inline">Edit Budget</span>
-          </button>
-          <button onClick={() => { setEditItem(null); setShowForm(true); }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-ink text-white rounded-lg text-sm font-medium hover:bg-ink-light transition-colors">
-            <span className="text-lg leading-none">+</span>
-            <span className="hidden sm:inline">Tambah Item</span>
-          </button>
-        </div>
-      </div>
+    <Box p={{ base: "md", sm: "xl" }} maw={1240} mx="auto">
+      <Stack gap="lg">
+        <Group justify="space-between" align="flex-end" wrap="nowrap">
+          <div>
+            <Text className="eyebrow">Keuangan</Text>
+            <Title order={1} fz={{ base: 30, sm: 40 }} fw={300} lts="-0.01em">Budget Planner</Title>
+            <Text c="dimmed" mt={4}>Kelola anggaran pernikahan kamu</Text>
+          </div>
+          <Group gap="xs" wrap="nowrap">
+            <Button variant="default" leftSection={<IconSettings size={16} />} onClick={() => setShowSetup(true)} aria-label="Edit budget">
+              <Text span visibleFrom="sm" fz="sm">Edit Budget</Text>
+            </Button>
+            <Button leftSection={<IconPlus size={16} />} onClick={openAdd} aria-label="Tambah item">
+              <Text span visibleFrom="sm" fz="sm">Tambah Item</Text>
+            </Button>
+          </Group>
+        </Group>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-6">
-        <SummaryCard label="Target Budget" value={formatRupiah(budgetSetup.targetBudget)} />
-        <SummaryCard label="Total Plan" value={formatRupiah(totalPlan)} />
-        <SummaryCard label="Total Actual" value={formatRupiah(totalActual)} />
-        <SummaryCard label="Total Terbayar" value={formatRupiah(totalTerbayar)} color="text-success" />
-        <SummaryCard label="Sisa Tagihan" value={formatRupiah(sisaTagihan)} color={sisaTagihan > 0 ? "text-warning" : "text-success"} />
-        <SummaryCard label="Sisa Target" value={formatRupiah(sisaTarget)} color={sisaTarget >= 0 ? "text-success" : "text-danger"} />
-      </div>
+        <SimpleGrid cols={{ base: 2, lg: 6 }} spacing="sm">
+          <Stat label="Target Budget" value={formatRupiah(budgetSetup.targetBudget)} />
+          <Stat label="Total Plan" value={formatRupiah(totalPlan)} />
+          <Stat label="Total Actual" value={formatRupiah(totalActual)} />
+          <Stat label="Total Terbayar" value={formatRupiah(totalTerbayar)} color="moss.8" />
+          <Stat label="Sisa Tagihan" value={formatRupiah(sisaTagihan)} color={sisaTagihan > 0 ? "rosy.9" : "moss.8"} />
+          <Stat label="Sisa Target" value={formatRupiah(sisaTarget)} color={sisaTarget >= 0 ? "moss.8" : "red.7"} />
+        </SimpleGrid>
 
-      {/* Progress bar */}
-      <div className="rounded-xl border border-border bg-card p-4 mb-6">
-        <div className="flex justify-between text-xs text-ink-light mb-2">
-          <span>Terpakai: {formatRupiah(totalPlan)}</span>
-          <span>Target: {formatRupiah(budgetSetup.targetBudget)}</span>
-        </div>
-        <div className="w-full h-3 bg-blush-light rounded-full overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all ${totalPlan > budgetSetup.targetBudget ? "bg-danger" : "bg-blush"}`}
-            style={{ width: `${Math.min((totalPlan / budgetSetup.targetBudget) * 100, 100)}%` }}
+        <Card>
+          <Group justify="space-between" fz="xs" c="dimmed" mb="xs">
+            <span>Terpakai: {formatRupiah(totalPlan)}</span>
+            <span>Target: {formatRupiah(budgetSetup.targetBudget)}</span>
+          </Group>
+          <Progress value={Math.min(pctUsed, 100)} size="lg" radius="xl" color={totalPlan > budgetSetup.targetBudget ? "red" : "rosy"} aria-label="Budget terpakai" />
+          <Text fz="xs" c="dimmed" mt={6}>{pctUsed}% dari target budget</Text>
+        </Card>
+
+        <UpcomingPaymentsSection items={items} />
+
+        <CategoryOverview
+          allocations={budgetSetup.allocations}
+          items={items}
+          reallocations={budgetSetup.reallocations}
+          onReallocate={(k) => { setReallocateFrom(k); setShowReallocation(true); }}
+        />
+
+        <Group justify="space-between">
+          <Select
+            aria-label="Filter status bayar"
+            w={190}
+            value={filterStatus}
+            allowDeselect={false}
+            onChange={(v) => v && setFilterStatus(v)}
+            data={["Semua", "Belum Dibayar", "DP", "Lunas"]}
           />
-        </div>
-        <p className="text-xs text-ink-lighter mt-1.5">
-          {Math.round((totalPlan / budgetSetup.targetBudget) * 100)}% dari target budget
-        </p>
-      </div>
+          <Text fz="sm" c="dimmed">{filtered.length} item</Text>
+        </Group>
 
-      {/* Upcoming Payments */}
-      <UpcomingPaymentsSection items={items} />
-
-      {/* Category Overview */}
-      <CategoryOverview
-        allocations={budgetSetup.allocations}
-        items={items}
-        reallocations={budgetSetup.reallocations}
-        onReallocate={(kat) => { setReallocateFrom(kat); setShowReallocation(true); }}
-      />
-
-      {/* Filter status */}
-      <div className="flex flex-wrap gap-3 mb-4">
-        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}
-          className="border border-border rounded-lg px-3 py-2 text-sm bg-card text-ink">
-          <option>Semua</option><option>Belum Dibayar</option><option>DP</option><option>Lunas</option>
-        </select>
-        <span className="text-sm text-ink-lighter self-center ml-auto">{filtered.length} item</span>
-      </div>
-
-      {/* Items grouped by category */}
-      <div className="space-y-6 mb-6">
-        {usedCategories.map((cat) => {
+        <Stack gap="xl">
+          {usedCategories.map((cat) => {
             const catItems = filtered.filter((i) => i.kategori === cat);
             if (catItems.length === 0) return null;
             return (
-              <div key={cat}>
-                <div className="flex items-center gap-2 mb-2">
-                  <h3 className="text-sm font-semibold text-ink">{cat}</h3>
-                  <span className="text-xs text-ink-lighter">({catItems.length} item)</span>
-                </div>
+              <section key={cat}>
+                <Group gap="xs" mb="xs" align="baseline">
+                  <Title order={3} fz="md">{cat}</Title>
+                  <Text fz="xs" c="dimmed">({catItems.length} item)</Text>
+                </Group>
 
-                {/* Desktop table per category */}
-                <div className="hidden lg:block rounded-xl border border-border bg-card overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border bg-background">
-                        <th className="text-left px-4 py-2.5 font-medium text-ink-light text-xs">Item</th>
-                        <th className="text-left px-4 py-2.5 font-medium text-ink-light text-xs">Vendor</th>
-                        <th className="text-right px-4 py-2.5 font-medium text-ink-light text-xs">Budget Plan</th>
-                        <th className="text-right px-4 py-2.5 font-medium text-ink-light text-xs">Actual</th>
-                        <th className="text-center px-4 py-2.5 font-medium text-ink-light text-xs">DP</th>
-                        <th className="text-center px-4 py-2.5 font-medium text-ink-light text-xs">Pelunasan</th>
-                        <th className="text-center px-4 py-2.5 font-medium text-ink-light text-xs">Status</th>
-                        <th className="text-center px-4 py-2.5 font-medium text-ink-light text-xs">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {catItems.map((item) => {
-                        const urgency = getPaymentUrgency(item);
-                        const badge = getPaymentBadge(item);
-                        return (
-                          <tr key={item.id} className={`border-b border-border last:border-0 hover:bg-blush-light/30 transition-colors ${URGENCY_BORDER[urgency]}`}>
-                            <td className="px-4 py-2.5 font-medium text-ink">
-                              <div className="flex items-center gap-2">
-                                {item.item}
-                                {badge && <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${urgency === "overdue" ? "bg-red-100 text-danger" : "bg-amber-100 text-warning"}`}>{badge}</span>}
-                              </div>
-                            </td>
-                            <td className="px-4 py-2.5 text-ink-light text-sm">{item.vendor}</td>
-                            <td className="px-4 py-2.5 text-right font-mono text-ink">{formatRupiah(item.budgetPlan)}</td>
-                            <td className="px-4 py-2.5 text-right font-mono text-ink">{formatRupiah(item.actualCost)}</td>
-                            <td className="px-4 py-2 text-center">
-                              <div className="text-xs">
-                                <p className="font-mono">{formatRupiah(item.dp.nominal)}</p>
-                                <p className="text-ink-lighter">{formatDate(item.dp.jatuhTempo)}</p>
-                                <button onClick={() => handleTogglePayment(item.id, "dp")}
-                                  className={`inline-block mt-0.5 text-[10px] px-2 py-0.5 rounded-full cursor-pointer transition-colors ${item.dp.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
-                                  {item.dp.sudahBayar ? "✓ Dibayar" : "○ Belum"}
-                                </button>
-                              </div>
-                            </td>
-                            <td className="px-4 py-2 text-center">
-                              <div className="text-xs">
-                                <p className="font-mono">{formatRupiah(item.pelunasan.nominal)}</p>
-                                <p className="text-ink-lighter">{formatDate(item.pelunasan.jatuhTempo)}</p>
-                                <button onClick={() => handleTogglePayment(item.id, "pelunasan")}
-                                  className={`inline-block mt-0.5 text-[10px] px-2 py-0.5 rounded-full cursor-pointer transition-colors ${item.pelunasan.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
-                                  {item.pelunasan.sudahBayar ? "✓ Dibayar" : "○ Belum"}
-                                </button>
-                              </div>
-                            </td>
-                            <td className="px-4 py-2.5 text-center">
-                              <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium border ${STATUS_COLORS[item.statusBayar]}`}>{item.statusBayar}</span>
-                            </td>
-                            <td className="px-4 py-2.5 text-center">
-                              <div className="flex items-center justify-center gap-1">
-                                <button onClick={() => { setEditItem(item); setShowForm(true); }} className="p-1.5 rounded hover:bg-blush-light text-ink-lighter hover:text-ink transition-colors" title="Edit">✏️</button>
-                                <button onClick={() => handleDelete(item.id)} className="p-1.5 rounded hover:bg-red-50 text-ink-lighter hover:text-danger transition-colors" title="Hapus">🗑️</button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                {/* Desktop */}
+                <Card p={0} visibleFrom="lg">
+                  <Table verticalSpacing="sm" highlightOnHover>
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th>Item</Table.Th>
+                        <Table.Th>Vendor</Table.Th>
+                        <Table.Th ta="right">Budget Plan</Table.Th>
+                        <Table.Th ta="right">Actual</Table.Th>
+                        <Table.Th ta="center">DP</Table.Th>
+                        <Table.Th ta="center">Pelunasan</Table.Th>
+                        <Table.Th ta="center">Status</Table.Th>
+                        <Table.Th ta="center">Aksi</Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {catItems.map((item) => (
+                        <Table.Tr key={item.id} style={{ boxShadow: urgencyBorder(item) ? `inset 3px 0 0 ${urgencyBorder(item)}` : undefined }}>
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap"><Text fz="sm" fw={500}>{item.item}</Text><UrgencyBadge item={item} /></Group>
+                          </Table.Td>
+                          <Table.Td c="dimmed">{item.vendor}</Table.Td>
+                          <Table.Td ta="right" style={NUM}>{formatRupiah(item.budgetPlan)}</Table.Td>
+                          <Table.Td ta="right" style={NUM}>{formatRupiah(item.actualCost)}</Table.Td>
+                          <Table.Td><PayCell nominal={item.dp.nominal} due={item.dp.jatuhTempo} paid={item.dp.sudahBayar} onToggle={() => handleTogglePayment(item.id, "dp")} /></Table.Td>
+                          <Table.Td><PayCell nominal={item.pelunasan.nominal} due={item.pelunasan.jatuhTempo} paid={item.pelunasan.sudahBayar} onToggle={() => handleTogglePayment(item.id, "pelunasan")} /></Table.Td>
+                          <Table.Td ta="center"><Badge variant="light" color={STATUS_COLOR[item.statusBayar]}>{item.statusBayar}</Badge></Table.Td>
+                          <Table.Td>
+                            <Group gap={4} justify="center" wrap="nowrap">
+                              <ActionIcon variant="subtle" color="forest" aria-label={`Edit ${item.item}`} onClick={() => openEdit(item)}><IconPencil size={16} /></ActionIcon>
+                              <ActionIcon variant="subtle" color="red" aria-label={`Hapus ${item.item}`} onClick={() => setDeleteId(item.id)}><IconTrash size={16} /></ActionIcon>
+                            </Group>
+                          </Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
+                </Card>
 
-                {/* Mobile cards per category */}
-                <div className="lg:hidden space-y-2">
+                {/* Mobile */}
+                <Stack gap="xs" hiddenFrom="lg">
                   {catItems.map((item) => {
-                    const urgency = getPaymentUrgency(item);
-                    const badge = getPaymentBadge(item);
+                    const open = expandedId === item.id;
+                    const b = urgencyBorder(item);
                     return (
-                      <div key={item.id} className={`rounded-xl border border-border bg-card overflow-hidden ${URGENCY_BORDER[urgency]}`}>
-                        <button onClick={() => setExpandedId(expandedId === item.id ? null : item.id)}
-                          className="w-full px-4 py-3 flex items-center justify-between text-left">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <p className="font-medium text-ink truncate">{item.item}</p>
-                              {badge && <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold flex-shrink-0 ${urgency === "overdue" ? "bg-red-100 text-danger" : "bg-amber-100 text-warning"}`}>{badge}</span>}
+                      <Card key={item.id} p={0} style={b ? { borderLeft: `4px solid ${b}` } : undefined}>
+                        <UnstyledButton w="100%" px="md" py="sm" aria-expanded={open} onClick={() => setExpandedId(open ? null : item.id)}>
+                          <Group justify="space-between" wrap="nowrap" gap="sm">
+                            <div style={{ minWidth: 0 }}>
+                              <Group gap={8} wrap="nowrap"><Text fw={500} truncate>{item.item}</Text><UrgencyBadge item={item} /></Group>
+                              <Text fz="xs" c="dimmed">{item.vendor}</Text>
                             </div>
-                            <p className="text-xs text-ink-light">{item.vendor}</p>
-                          </div>
-                          <div className="text-right ml-3 flex-shrink-0">
-                            <p className="font-mono text-sm font-semibold text-ink">{formatRupiah(item.budgetPlan)}</p>
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border mt-0.5 ${STATUS_COLORS[item.statusBayar]}`}>{item.statusBayar}</span>
-                          </div>
-                        </button>
-
-                        {expandedId === item.id && (
-                          <div className="px-4 pb-4 border-t border-border pt-3 space-y-3">
-                            <div className="grid grid-cols-2 gap-2 text-xs">
-                              <div><span className="text-ink-lighter">Actual Cost</span><p className="font-mono font-medium text-ink">{formatRupiah(item.actualCost)}</p></div>
-                              <div><span className="text-ink-lighter">Selisih</span><p className={`font-mono font-medium ${item.selisih < 0 ? "text-danger" : "text-success"}`}>{formatRupiah(item.selisih)}</p></div>
-                            </div>
-                            <div className="rounded-lg bg-background p-3 space-y-2">
-                              <p className="text-xs font-semibold text-ink">Tahapan Pembayaran</p>
-                              <div className="flex items-center justify-between text-xs">
-                                <div>
-                                  <span className="text-ink-lighter">DP</span>
-                                  <p className="font-mono font-medium text-ink">{formatRupiah(item.dp.nominal)}</p>
-                                  <p className="text-ink-lighter">{formatDate(item.dp.jatuhTempo)}</p>
-                                </div>
-                                <button onClick={() => handleTogglePayment(item.id, "dp")}
-                                  className={`text-[10px] px-3 py-1 rounded-full font-medium transition-colors ${item.dp.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
-                                  {item.dp.sudahBayar ? "✓ Dibayar" : "○ Tandai Bayar"}
-                                </button>
-                              </div>
-                              <div className="border-t border-border pt-2 flex items-center justify-between text-xs">
-                                <div>
-                                  <span className="text-ink-lighter">Pelunasan</span>
-                                  <p className="font-mono font-medium text-ink">{formatRupiah(item.pelunasan.nominal)}</p>
-                                  <p className="text-ink-lighter">{formatDate(item.pelunasan.jatuhTempo)}</p>
-                                </div>
-                                <button onClick={() => handleTogglePayment(item.id, "pelunasan")}
-                                  className={`text-[10px] px-3 py-1 rounded-full font-medium transition-colors ${item.pelunasan.sudahBayar ? "bg-emerald-50 text-success hover:bg-emerald-100" : "bg-red-50 text-danger hover:bg-red-100"}`}>
-                                  {item.pelunasan.sudahBayar ? "✓ Dibayar" : "○ Tandai Bayar"}
-                                </button>
-                              </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 text-xs">
-                              <div><span className="text-ink-lighter">Total Terbayar</span><p className="font-mono font-medium text-success">{formatRupiah(item.totalTerbayar)}</p></div>
-                              <div><span className="text-ink-lighter">Sisa Bayar</span><p className={`font-mono font-medium ${item.sisaPembayaran > 0 ? "text-warning" : "text-ink-lighter"}`}>{formatRupiah(item.sisaPembayaran)}</p></div>
-                              <div><span className="text-ink-lighter">Metode</span><p className="font-medium text-ink">{item.metodeBayar}</p></div>
-                            </div>
-                            {item.catatan && <p className="text-xs text-ink-light bg-butter-light rounded-lg p-2">📝 {item.catatan}</p>}
-                            <div className="flex gap-2 pt-1">
-                              <button onClick={() => { setEditItem(item); setShowForm(true); }}
-                                className="flex-1 py-2 text-xs font-medium border border-border rounded-lg hover:bg-blush-light transition-colors text-ink">✏️ Edit</button>
-                              <button onClick={() => handleDelete(item.id)}
-                                className="flex-1 py-2 text-xs font-medium border border-red-200 rounded-lg hover:bg-red-50 transition-colors text-danger">🗑️ Hapus</button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                            <Stack gap={2} align="flex-end" style={{ flex: "none" }}>
+                              <Text fz="sm" fw={600} c="forest.8" style={NUM}>{formatRupiah(item.budgetPlan)}</Text>
+                              <Badge size="xs" variant="light" color={STATUS_COLOR[item.statusBayar]}>{item.statusBayar}</Badge>
+                            </Stack>
+                          </Group>
+                        </UnstyledButton>
+                        <Collapse expanded={open}>
+                          <Stack gap="sm" px="md" py="sm" style={{ borderTop: "1px solid var(--mantine-color-beige-3)" }}>
+                            <SimpleGrid cols={2} spacing="xs">
+                              <div><Text fz="xs" c="dimmed">Actual cost</Text><Text fz="sm" fw={500} style={NUM}>{formatRupiah(item.actualCost)}</Text></div>
+                              <div><Text fz="xs" c="dimmed">Selisih</Text><Text fz="sm" fw={500} c={item.selisih < 0 ? "red.7" : "moss.8"} style={NUM}>{formatRupiah(item.selisih)}</Text></div>
+                            </SimpleGrid>
+                            <Paper p="sm" radius="md" bg="beige.1">
+                              <Text fz="xs" fw={600} mb="xs">Tahapan Pembayaran</Text>
+                              {(["dp", "pelunasan"] as const).map((st, idx) => (
+                                <Group key={st} justify="space-between" py={6} style={idx ? { borderTop: "1px solid var(--mantine-color-beige-3)" } : undefined}>
+                                  <div>
+                                    <Text fz="xs" c="dimmed">{st === "dp" ? "DP" : "Pelunasan"}</Text>
+                                    <Text fz="sm" fw={500} style={NUM}>{formatRupiah(item[st].nominal)}</Text>
+                                    <Text fz="xs" c="dimmed">{formatDate(item[st].jatuhTempo)}</Text>
+                                  </div>
+                                  <Button size="compact-sm" variant={item[st].sudahBayar ? "light" : "default"} color={item[st].sudahBayar ? "moss" : undefined} onClick={() => handleTogglePayment(item.id, st)}>
+                                    {item[st].sudahBayar ? "Dibayar" : "Tandai bayar"}
+                                  </Button>
+                                </Group>
+                              ))}
+                            </Paper>
+                            <SimpleGrid cols={2} spacing="xs">
+                              <div><Text fz="xs" c="dimmed">Total terbayar</Text><Text fz="sm" fw={500} c="moss.8" style={NUM}>{formatRupiah(item.totalTerbayar)}</Text></div>
+                              <div><Text fz="xs" c="dimmed">Sisa bayar</Text><Text fz="sm" fw={500} c={item.sisaPembayaran > 0 ? "rosy.9" : "dimmed"} style={NUM}>{formatRupiah(item.sisaPembayaran)}</Text></div>
+                              <div><Text fz="xs" c="dimmed">Metode</Text><Text fz="sm" fw={500}>{item.metodeBayar}</Text></div>
+                            </SimpleGrid>
+                            {item.catatan && <Paper p="xs" radius="md" bg="beige.2"><Text fz="xs">{item.catatan}</Text></Paper>}
+                            <Group grow>
+                              <Button variant="default" size="xs" leftSection={<IconPencil size={14} />} onClick={() => openEdit(item)}>Edit</Button>
+                              <Button variant="light" color="red" size="xs" leftSection={<IconTrash size={14} />} onClick={() => setDeleteId(item.id)}>Hapus</Button>
+                            </Group>
+                          </Stack>
+                        </Collapse>
+                      </Card>
                     );
                   })}
-                </div>
-              </div>
+                </Stack>
+              </section>
             );
           })}
-      </div>
+        </Stack>
 
-      {filtered.length === 0 && (
-        <div className="text-center py-16">
-          <p className="text-4xl mb-3">💰</p>
-          <p className="text-ink-light">Belum ada item budget.</p>
-          <button onClick={() => { setEditItem(null); setShowForm(true); }}
-            className="mt-3 text-sm font-medium text-ink underline">Tambah item pertama</button>
-        </div>
-      )}
+        {filtered.length === 0 && (
+          <Stack align="center" gap="xs" py={48}>
+            <ThemeIcon size={56} radius="xl" variant="light" color="gray"><IconCoin size={28} stroke={1.4} /></ThemeIcon>
+            <Text c="dimmed">Belum ada item budget.</Text>
+            <Button variant="subtle" onClick={openAdd}>Tambah item pertama</Button>
+          </Stack>
+        )}
+      </Stack>
 
-      {/* Modals */}
       {showSetup && (
-        <BudgetSetupModal
-          setup={budgetSetup}
-          customCategories={customCategories}
-          onSave={(s) => { setBudgetSetup(s); setShowSetup(false); }}
-          onClose={() => setShowSetup(false)}
-        />
+        <BudgetSetupModal setup={budgetSetup} customCategories={customCategories} onClose={() => setShowSetup(false)} onSave={(s) => { setBudgetSetup(s); setShowSetup(false); }} />
       )}
       {showForm && (
         <BudgetFormModal
@@ -1131,6 +938,13 @@ export default function BudgetPage() {
           onClose={() => setShowReallocation(false)}
         />
       )}
-    </div>
+      <Modal opened={!!toDelete} onClose={() => setDeleteId(null)} centered size="sm" zIndex={310} title={<Text fw={500} ff="heading" c="forest.8">Hapus item?</Text>}>
+        <Text fz="sm" c="dimmed">&quot;{toDelete?.item}&quot; akan dihapus dari daftar budget.</Text>
+        <Group justify="flex-end" mt="lg" gap="xs">
+          <Button variant="default" onClick={() => setDeleteId(null)}>Batal</Button>
+          <Button color="red" onClick={() => { setItems((p) => p.filter((i) => i.id !== deleteId)); setDeleteId(null); }}>Hapus</Button>
+        </Group>
+      </Modal>
+    </Box>
   );
 }

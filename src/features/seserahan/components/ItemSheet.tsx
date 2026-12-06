@@ -1,5 +1,7 @@
 "use client";
 
+import { Anchor, Group, Paper, SimpleGrid, Stack, Text, TextInput, Textarea, Title } from "@mantine/core";
+import { IconRulerMeasure } from "@tabler/icons-react";
 import { useState } from "react";
 import { dispatch, newItem } from "../store";
 import {
@@ -18,9 +20,9 @@ import {
   todayISO,
   unitPlan,
 } from "../logic";
-import { CATEGORIES, CATEGORY_EMOJI, EVENT_META, PRIORITY_LABEL, PROFILE_GROUPS, STATUS_STYLE } from "../constants";
+import { CATEGORIES, CATEGORY_ICON, EVENT_META, PRIORITY_LABEL, PROFILE_GROUPS, STATUS_COLOR } from "../constants";
 import type { ItemOption, Priority, PurchaseStatus, SeserahanBox, SeserahanEvent, SeserahanItem, SeserahanState } from "../types";
-import { Button, Field, MoneyInput, Segmented, Sheet, Stepper, Toggle, inputCls, toast } from "./ui";
+import { Button, Field, MoneyInput, Pill, Segmented, SelectField, Sheet, Stepper, Toggle, toast } from "./ui";
 
 export function ItemSheet({
   open, itemId, s, event, boxes, onClose, onCreated,
@@ -50,6 +52,8 @@ function categoriesFor(s: SeserahanState, event: SeserahanEvent) {
 
 // ---------- Tambah item ----------
 
+const PRIORITY_OPTIONS = (["tinggi", "sedang", "rendah"] as Priority[]).map((p) => ({ value: p, label: PRIORITY_LABEL[p] }));
+
 function NewItem({
   s, event, boxes, onClose, onCreated,
 }: {
@@ -76,7 +80,7 @@ function NewItem({
       s.viewer,
     );
     dispatch({ type: "saveItem", item: it });
-    toast(surprise ? "Item kejutan aman tersimpan 🤫" : "Item ditambahin ✨");
+    toast(surprise ? "Item kejutan aman tersimpan" : "Item ditambahkan");
     onCreated(it.id);
   }
 
@@ -84,48 +88,42 @@ function NewItem({
     <Sheet
       open
       onClose={onClose}
-      title={<>Tambah <em className="text-blush-deep">item</em></>}
+      title="Tambah item"
       subtitle={EVENT_META[event.type].label}
-      footer={<Button variant="primary" className="w-full" disabled={!valid} onClick={submit}>Tambah ke daftar</Button>}
+      footer={<Button variant="primary" fullWidth disabled={!valid} onClick={submit}>Tambah ke daftar</Button>}
     >
-      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <Field label="Nama item">
-          <input id="new-name" autoFocus className={inputCls} placeholder="mis. Sepatu flat" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label="Kategori">
-          <div className="flex flex-wrap gap-1.5">
-            {cats.map((c) => (
-              <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}
-                className={`min-h-9 rounded-full border px-3 text-sm transition ${category === c ? "border-ink bg-ink text-cream" : "border-ink/10 bg-white"}`}>
-                {CATEGORY_EMOJI[c] ?? "✨"} {c}
-              </button>
-            ))}
-            <button type="button" aria-pressed={category === "__new"} onClick={() => setCategory("__new")}
-              className={`min-h-9 rounded-full border border-dashed px-3 text-sm ${category === "__new" ? "border-ink bg-ink text-cream" : "border-ink/30"}`}>
-              + Kategori baru
-            </button>
-          </div>
-          {category === "__new" && (
-            <input id="new-cat" className={inputCls + " mt-2"} placeholder="Nama kategori" value={customCat} onChange={(e) => setCustomCat(e.target.value)} />
-          )}
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Qty"><Stepper value={qty} onChange={setQty} /></Field>
-          <Field label="Estimasi / pcs"><MoneyInput id="new-est" value={est} onChange={setEst} /></Field>
-        </div>
-        <Field label="Prioritas">
-          <Segmented label="Prioritas" value={priority} onChange={setPriority}
-            options={(["tinggi", "sedang", "rendah"] as Priority[]).map((p) => ({ value: p, label: (p === "tinggi" ? "🔥 " : "") + PRIORITY_LABEL[p] }))} />
-        </Field>
-        {boxes.length > 0 && (
-          <Field label="Box (opsional)">
-            <select id="new-box" className={inputCls} value={boxId} onChange={(e) => setBoxId(e.target.value)}>
-              <option value="">Nanti aja</option>
-              {boxes.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <Stack gap="md">
+          <TextInput id="new-name" label="Nama item" data-autofocus placeholder="mis. Sepatu flat" value={name} onChange={(e) => setName(e.currentTarget.value)} />
+          <Field label="Kategori">
+            <Segmented
+              label="Kategori"
+              value={category}
+              onChange={setCategory}
+              options={[...cats.map((c) => ({ value: c, label: c })), { value: "__new", label: "+ Kategori baru" }]}
+            />
+            {category === "__new" && (
+              <TextInput id="new-cat" mt="xs" placeholder="Nama kategori" aria-label="Nama kategori baru" value={customCat} onChange={(e) => setCustomCat(e.currentTarget.value)} />
+            )}
           </Field>
-        )}
-        <Toggle checked={surprise} onChange={setSurprise} label="🤫 Kejutan buat pasangan" hint="Pasangan cuma lihat '1 item kejutan' + harganya ikut total." />
+          <SimpleGrid cols={2}>
+            <Stepper label="Qty" value={qty} onChange={setQty} />
+            <MoneyInput id="new-est" label="Estimasi / pcs" value={est} onChange={setEst} />
+          </SimpleGrid>
+          <Field label="Prioritas">
+            <Segmented label="Prioritas" value={priority} onChange={setPriority} options={PRIORITY_OPTIONS} />
+          </Field>
+          {boxes.length > 0 && (
+            <SelectField
+              id="new-box"
+              label="Box (opsional)"
+              value={boxId}
+              onChange={setBoxId}
+              data={[{ value: "", label: "Nanti aja" }, ...boxes.map((b) => ({ value: b.id, label: b.name }))]}
+            />
+          )}
+          <Toggle checked={surprise} onChange={setSurprise} label="Kejutan buat pasangan" hint="Pasangan cuma lihat '1 item kejutan' + harganya ikut total." />
+        </Stack>
       </form>
     </Sheet>
   );
@@ -140,73 +138,71 @@ function ItemDetail({ s, item, event, boxes, onClose }: { s: SeserahanState; ite
   const update = (patch: Partial<SeserahanItem>) => dispatch({ type: "updateItem", id: item.id, patch });
   const isOwner = item.createdBy === s.viewer;
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const CatIcon = CATEGORY_ICON[item.category] ?? CATEGORY_ICON.Lainnya;
 
   return (
     <Sheet
       open
       onClose={onClose}
       title={item.name || "Tanpa nama"}
-      subtitle={<span className="inline-flex flex-wrap items-center gap-2">
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[st.key]}`}>{st.label}</span>
-        <span>{CATEGORY_EMOJI[item.category] ?? "✨"} {item.category}</span>
-      </span>}
+      subtitle={
+        <Group gap="xs">
+          <Pill color={STATUS_COLOR[st.key]}>{st.label}</Pill>
+          <Group gap={4}><CatIcon size={14} /><span>{item.category}</span></Group>
+        </Group>
+      }
       footer={
         confirmDelete ? (
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm">Yakin hapus item ini?</span>
-            <div className="flex gap-2">
+          <Group justify="space-between" gap="sm">
+            <Text fz="sm">Yakin hapus item ini?</Text>
+            <Group gap="xs">
               <Button onClick={() => setConfirmDelete(false)}>Batal</Button>
-              <Button variant="primary" className="!bg-rose-600" onClick={() => { dispatch({ type: "removeItem", id: item.id }); toast("Item dihapus 🗑️"); onClose(); }}>Hapus</Button>
-            </div>
-          </div>
+              <Button variant="primary" color="red" onClick={() => { dispatch({ type: "removeItem", id: item.id }); toast("Item dihapus"); onClose(); }}>Hapus</Button>
+            </Group>
+          </Group>
         ) : (
-          <div className="flex items-center justify-between gap-2">
+          <Group justify="space-between" gap="sm">
             <Button variant="danger" onClick={() => setConfirmDelete(true)}>Hapus item</Button>
             <Button variant="primary" onClick={onClose}>Selesai</Button>
-          </div>
+          </Group>
         )
       }
     >
-      <div className="flex flex-col gap-6">
+      <Stack gap="xl">
         {/* Angka */}
-        <div className="grid grid-cols-3 gap-2 rounded-3xl bg-white p-4 text-center">
-          <Mini label="Nilai" value={rp(itemValue(item))} />
-          <Mini label="Dibayar" value={rp(itemActual(item))} />
-          <Mini label="Dibeli" value={`${bought}/${item.qty}`} />
+        <div>
+          <Paper p="md" radius="lg" bg="beige.1">
+            <SimpleGrid cols={3} ta="center">
+              <Mini label="Nilai" value={rp(itemValue(item))} />
+              <Mini label="Dibayar" value={rp(itemActual(item))} />
+              <Mini label="Dibeli" value={`${bought}/${item.qty}`} />
+            </SimpleGrid>
+          </Paper>
+          {bought >= item.qty && item.estUnitPrice ? (
+            <Text ta="center" fz="xs" c="dimmed" mt={8}>
+              {itemEstimate(item) - itemActual(item) >= 0
+                ? `Hemat ${rp(itemEstimate(item) - itemActual(item))} dari estimasi`
+                : `Lebih ${rp(itemActual(item) - itemEstimate(item))} dari estimasi`}
+            </Text>
+          ) : null}
         </div>
-        {bought >= item.qty && item.estUnitPrice ? (
-          <p className="-mt-4 text-center text-xs text-ink-soft">
-            {itemEstimate(item) - itemActual(item) >= 0
-              ? `Hemat ${rp(itemEstimate(item) - itemActual(item))} dari estimasi 🥳`
-              : `Lebih ${rp(itemActual(item) - itemEstimate(item))} dari estimasi`}
-          </p>
-        ) : null}
 
         <SizePeek s={s} event={event} />
 
         {/* Detail */}
         <Section title="Detail">
-          <Field label="Nama item">
-            <input id="it-name" className={inputCls} value={item.name} onChange={(e) => update({ name: e.target.value })} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Qty dibutuhkan"><Stepper value={item.qty} onChange={(qty) => update({ qty })} /></Field>
-            <Field label="Estimasi / pcs"><MoneyInput id="it-est" value={item.estUnitPrice} onChange={(v) => update({ estUnitPrice: v })} /></Field>
-          </div>
-          <Field label="Kategori">
-            <select id="it-cat" className={inputCls} value={item.category} onChange={(e) => update({ category: e.target.value })}>
-              {categoriesFor(s, event).map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </Field>
+          <TextInput id="it-name" label="Nama item" value={item.name} onChange={(e) => update({ name: e.currentTarget.value })} />
+          <SimpleGrid cols={2}>
+            <Stepper label="Qty dibutuhkan" value={item.qty} onChange={(qty) => update({ qty })} />
+            <MoneyInput id="it-est" label="Estimasi / pcs" value={item.estUnitPrice} onChange={(v) => update({ estUnitPrice: v })} />
+          </SimpleGrid>
+          <SelectField id="it-cat" label="Kategori" value={item.category} onChange={(v) => update({ category: v })} data={categoriesFor(s, event).map((c) => ({ value: c, label: c }))} />
           <Field label="Prioritas">
-            <Segmented label="Prioritas" value={item.priority} onChange={(priority) => update({ priority })}
-              options={(["tinggi", "sedang", "rendah"] as Priority[]).map((p) => ({ value: p, label: (p === "tinggi" ? "🔥 " : "") + PRIORITY_LABEL[p] }))} />
+            <Segmented label="Prioritas" value={item.priority} onChange={(priority) => update({ priority })} options={PRIORITY_OPTIONS} />
           </Field>
-          <Field label="Catatan">
-            <textarea id="it-notes" rows={2} className={inputCls + " h-auto py-2.5"} placeholder="mis. warna sage, jangan yang glossy" value={item.notes} onChange={(e) => update({ notes: e.target.value })} />
-          </Field>
+          <Textarea id="it-notes" label="Catatan" autosize minRows={2} placeholder="mis. warna sage, jangan yang glossy" value={item.notes} onChange={(e) => update({ notes: e.currentTarget.value })} />
           {isOwner ? (
-            <Toggle checked={item.isSurprise} onChange={(v) => update({ isSurprise: v })} label="🤫 Kejutan buat pasangan" hint="Hanya kamu yang bisa lihat detailnya." />
+            <Toggle checked={item.isSurprise} onChange={(v) => update({ isSurprise: v })} label="Kejutan buat pasangan" hint="Hanya kamu yang bisa lihat detailnya." />
           ) : null}
         </Section>
 
@@ -216,55 +212,56 @@ function ItemDetail({ s, item, event, boxes, onClose }: { s: SeserahanState; ite
         {/* Box */}
         {boxes.length > 0 && (
           <Section title="Box">
-            <select
+            <SelectField
               id="it-box"
-              aria-label="Box"
-              className={inputCls}
+              ariaLabel="Box"
               value={item.boxId ?? ""}
-              onChange={(e) => update({ boxId: e.target.value || null })}
-            >
-              <option value="">Belum masuk box</option>
-              {boxes.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
+              onChange={(v) => update({ boxId: v || null })}
+              data={[{ value: "", label: "Belum masuk box" }, ...boxes.map((b) => ({ value: b.id, label: b.name }))]}
+            />
             <Toggle
               checked={item.packed}
               onChange={(v) => {
                 if (v && !canBePacked(item)) {
-                  toast(item.boxId ? "Tunggu semua barang diterima dulu ya 📦" : "Pilih box-nya dulu 📦");
+                  toast(item.boxId ? "Tunggu semua barang diterima dulu ya" : "Pilih box-nya dulu");
                   return;
                 }
                 update({ packed: v });
-                if (v) toast("Masuk box! 🎁");
+                if (v) toast("Masuk box!");
               }}
               label="Sudah masuk box"
               hint={canBePacked(item) ? "Barang lengkap & box sudah dipilih." : `Butuh: ${received < item.qty ? `diterima ${received}/${item.qty}` : ""}${received < item.qty && !item.boxId ? " + " : ""}${!item.boxId ? "pilih box" : ""}`}
             />
           </Section>
         )}
-      </div>
+      </Stack>
     </Sheet>
   );
 }
 
 function Mini({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0">
-      <p className="text-[11px] text-ink-soft">{label}</p>
-      <p className="truncate font-serif text-lg tabular-nums">{value}</p>
+    <div style={{ minWidth: 0 }}>
+      <Text fz={11} c="dimmed">{label}</Text>
+      <Text fz="md" ff="heading" c="forest.8" truncate style={{ fontVariantNumeric: "tabular-nums" }}>{value}</Text>
     </div>
   );
 }
 
 function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-serif text-xl">{title}</h3>
-        {aside && <span className="text-xs text-ink-soft">{aside}</span>}
-      </div>
+    <Stack gap="sm" component="section">
+      <Group justify="space-between" align="baseline" gap="xs">
+        <Title order={3} fz="lg">{title}</Title>
+        {aside && <Text fz="xs" c="dimmed">{aside}</Text>}
+      </Group>
       {children}
-    </section>
+    </Stack>
   );
+}
+
+function Note({ children }: { children: React.ReactNode }) {
+  return <Paper px="md" py="sm" radius="md" bg="beige.2"><Text fz="sm" c="forest.8">{children}</Text></Paper>;
 }
 
 function SizePeek({ s, event }: { s: SeserahanState; event: SeserahanEvent }) {
@@ -274,14 +271,16 @@ function SizePeek({ s, event }: { s: SeserahanState; event: SeserahanEvent }) {
   const filled = all.filter((f) => p.fields[f.key]);
   if (!filled.length) return null;
   return (
-    <details className="rounded-3xl bg-lilac/60 px-4 py-3 text-sm">
-      <summary className="cursor-pointer font-medium">📏 Contekan ukuran {p.name || (side === "cpw" ? "CPW" : "CPP")}</summary>
-      <div className="mt-2 flex flex-wrap gap-1.5">
+    <Paper component="details" p="md" radius="lg" bg="midnight.0">
+      <Text component="summary" fz="sm" fw={500} style={{ cursor: "pointer", listStyle: "none" }}>
+        <Group gap={8} component="span" display="inline-flex"><IconRulerMeasure size={16} />Contekan ukuran {p.name || (side === "cpw" ? "CPW" : "CPP")}</Group>
+      </Text>
+      <Group gap={6} mt="sm">
         {filled.map((f) => (
-          <span key={f.key} className="rounded-full bg-white px-2.5 py-1 text-xs">{f.label}: <b>{p.fields[f.key]}</b></span>
+          <Paper key={f.key} component="span" px="sm" py={2} radius="xl" bg="white" fz="xs">{f.label}: <b>{p.fields[f.key]}</b></Paper>
         ))}
-      </div>
-    </details>
+      </Group>
+    </Paper>
   );
 }
 
@@ -293,43 +292,34 @@ function Options({ item }: { item: SeserahanItem }) {
 
   return (
     <Section title="Opsi produk" aside={`${item.options.length}/3`}>
-      {needsOptionChoice(item) && (
-        <p className="rounded-2xl bg-butter px-3 py-2 text-sm">🤔 Pilih satu dulu sebelum checkout.</p>
-      )}
+      {needsOptionChoice(item) && <Note>Pilih satu dulu sebelum checkout.</Note>}
       {item.options.length === 0 && !adding && (
-        <p className="text-sm text-ink-soft">Masih galau? Simpan sampai 3 kandidat produk buat dibandingin.</p>
+        <Text fz="sm" c="dimmed">Masih galau? Simpan sampai 3 kandidat produk buat dibandingin.</Text>
       )}
-      <ul className="flex flex-col gap-2">
+      <Stack gap="xs" component="ul" m={0} p={0} style={{ listStyle: "none" }}>
         {item.options.map((o) => (
-          <li key={o.id} className={`rounded-2xl border p-3 ${o.isChosen ? "border-ink bg-white shadow-[3px_3px_0_0_var(--color-ink)]" : "border-ink/10 bg-white"}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="font-medium">{o.label}</p>
-                <p className="text-sm tabular-nums">{o.unitPrice !== null ? rp(o.unitPrice) : "Harga?"} <span className="text-ink-soft">/ pcs</span></p>
-                {o.notes && <p className="mt-0.5 text-xs text-ink-soft">{o.notes}</p>}
-                {o.url && (
-                  <a href={o.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block max-w-full truncate text-xs text-blush-deep underline">
-                    Buka link ↗
-                  </a>
-                )}
+          <Paper key={o.id} component="li" p="sm" radius="md" withBorder bg="white" style={o.isChosen ? { borderColor: "var(--mantine-color-forest-8)" } : undefined}>
+            <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
+              <div style={{ minWidth: 0 }}>
+                <Text fw={500}>{o.label}</Text>
+                <Text fz="sm" style={{ fontVariantNumeric: "tabular-nums" }}>{o.unitPrice !== null ? rp(o.unitPrice) : "Harga?"} <Text span c="dimmed">/ pcs</Text></Text>
+                {o.notes && <Text fz="xs" c="dimmed" mt={2}>{o.notes}</Text>}
+                {o.url && <Anchor href={o.url} target="_blank" rel="noopener noreferrer" fz="xs" c="rosy.8" mt={4} display="inline-block">Buka link ↗</Anchor>}
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <button
-                  type="button"
+              <Stack gap={4} align="flex-end" style={{ flex: "none" }}>
+                <Button
+                  variant={o.isChosen ? "primary" : "soft"}
                   aria-pressed={o.isChosen}
                   onClick={() => setOptions(item.options.map((x) => ({ ...x, isChosen: x.id === o.id ? !o.isChosen : false })))}
-                  className={`min-h-8 rounded-full px-3 text-xs font-medium ${o.isChosen ? "bg-ink text-cream" : "bg-ink/5"}`}
                 >
-                  {o.isChosen ? "💖 Dipilih" : "Pilih ini"}
-                </button>
-                <button type="button" className="text-xs text-ink-soft hover:text-rose-700" onClick={() => setOptions(item.options.filter((x) => x.id !== o.id))}>
-                  Hapus
-                </button>
-              </div>
-            </div>
-          </li>
+                  {o.isChosen ? "Dipilih" : "Pilih ini"}
+                </Button>
+                <Button variant="danger" onClick={() => setOptions(item.options.filter((x) => x.id !== o.id))}>Hapus</Button>
+              </Stack>
+            </Group>
+          </Paper>
         ))}
-      </ul>
+      </Stack>
       {adding ? (
         <OptionForm
           onCancel={() => setAdding(false)}
@@ -348,27 +338,29 @@ function OptionForm({ onSave, onCancel }: { onSave: (o: ItemOption) => void; onC
   const [price, setPrice] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-ink/20 p-3">
-      <input id="opt-label" autoFocus className={inputCls} placeholder="Nama / brand" value={label} onChange={(e) => setLabel(e.target.value)} />
-      <input id="opt-url" className={inputCls} placeholder="Link belanja (opsional)" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} />
-      <MoneyInput id="opt-price" value={price} onChange={setPrice} placeholder="Harga / pcs" />
-      <input id="opt-notes" className={inputCls} placeholder="Catatan (mis. PO 7 hari)" value={notes} onChange={(e) => setNotes(e.target.value)} />
-      <div className="flex justify-end gap-2">
-        <Button onClick={onCancel}>Batal</Button>
-        <Button variant="primary" disabled={!label.trim()} onClick={() => onSave({ id: nextId(), label: label.trim(), url: url.trim(), unitPrice: price, notes: notes.trim(), isChosen: false })}>
-          Simpan opsi
-        </Button>
-      </div>
-    </div>
+    <Paper p="sm" radius="md" withBorder bg="transparent" style={{ borderStyle: "dashed" }}>
+      <Stack gap="sm">
+        <TextInput id="opt-label" data-autofocus aria-label="Nama / brand" placeholder="Nama / brand" value={label} onChange={(e) => setLabel(e.currentTarget.value)} />
+        <TextInput id="opt-url" aria-label="Link belanja" placeholder="Link belanja (opsional)" inputMode="url" value={url} onChange={(e) => setUrl(e.currentTarget.value)} />
+        <MoneyInput id="opt-price" value={price} onChange={setPrice} placeholder="Harga / pcs" />
+        <TextInput id="opt-notes" aria-label="Catatan" placeholder="Catatan (mis. PO 7 hari)" value={notes} onChange={(e) => setNotes(e.currentTarget.value)} />
+        <Group justify="flex-end" gap="xs">
+          <Button onClick={onCancel}>Batal</Button>
+          <Button variant="primary" disabled={!label.trim()} onClick={() => onSave({ id: nextId(), label: label.trim(), url: url.trim(), unitPrice: price, notes: notes.trim(), isChosen: false })}>
+            Simpan opsi
+          </Button>
+        </Group>
+      </Stack>
+    </Paper>
   );
 }
 
 // ---------- Pembelian ----------
 
 const P_STATUS: { value: PurchaseStatus; label: string }[] = [
-  { value: "dibeli", label: "🚚 Dibeli" },
-  { value: "diterima", label: "📥 Diterima" },
-  { value: "dibatalkan", label: "↩️ Batal" },
+  { value: "dibeli", label: "Dibeli" },
+  { value: "diterima", label: "Diterima" },
+  { value: "dibatalkan", label: "Batal" },
 ];
 
 function Purchases({ s, item }: { s: SeserahanState; item: SeserahanItem }) {
@@ -379,59 +371,59 @@ function Purchases({ s, item }: { s: SeserahanState; item: SeserahanItem }) {
   return (
     <Section title="Pembelian" aside={`${qtyBought(item)} dibeli · ${qtyReceived(item)} diterima`}>
       {item.purchases.length === 0 && !adding && (
-        <p className="text-sm text-ink-soft">Belum ada yang dibeli. Beli bertahap juga bisa, catat satu-satu.</p>
+        <Text fz="sm" c="dimmed">Belum ada yang dibeli. Beli bertahap juga bisa, catat satu-satu.</Text>
       )}
-      <ul className="flex flex-col gap-2">
+      <Stack gap="xs" component="ul" m={0} p={0} style={{ listStyle: "none" }}>
         {item.purchases.map((p) => (
-          <li key={p.id} className={`flex flex-col gap-2 rounded-2xl bg-white p-3 ${p.status === "dibatalkan" ? "opacity-60" : ""}`}>
-            <div className="flex items-start justify-between gap-2 text-sm">
-              <div className="min-w-0">
-                <p className={`font-medium tabular-nums ${p.status === "dibatalkan" ? "line-through" : ""}`}>{p.qty} pcs · {rp(p.totalPrice)}</p>
-                <p className="truncate text-xs text-ink-soft">
-                  {formatDate(p.purchasedAt)}
-                  {p.optionId && ` · ${item.options.find((o) => o.id === p.optionId)?.label ?? ""}`}
-                  {p.store && ` · ${p.store}`}
-                  {p.buyerPic && ` · oleh ${p.buyerPic}`}
-                </p>
-              </div>
-              <button type="button" className="text-xs text-ink-soft hover:text-rose-700" onClick={() => dispatch({ type: "removePurchase", itemId: item.id, purchaseId: p.id })}>
-                Hapus
-              </button>
-            </div>
-            <Segmented
-              label="Status pembelian"
-              value={p.status}
-              onChange={(status) => {
-                dispatch({ type: "setPurchaseStatus", itemId: item.id, purchaseId: p.id, status });
-                if (status === "diterima") toast("Paket sampai 📦");
-              }}
-              options={P_STATUS}
-            />
-          </li>
+          <Paper key={p.id} component="li" p="sm" radius="md" withBorder bg="white" style={{ opacity: p.status === "dibatalkan" ? 0.6 : 1 }}>
+            <Stack gap="xs">
+              <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
+                <div style={{ minWidth: 0 }}>
+                  <Text fz="sm" fw={500} td={p.status === "dibatalkan" ? "line-through" : undefined} style={{ fontVariantNumeric: "tabular-nums" }}>{p.qty} pcs · {rp(p.totalPrice)}</Text>
+                  <Text fz="xs" c="dimmed" truncate>
+                    {formatDate(p.purchasedAt)}
+                    {p.optionId && ` · ${item.options.find((o) => o.id === p.optionId)?.label ?? ""}`}
+                    {p.store && ` · ${p.store}`}
+                    {p.buyerPic && ` · oleh ${p.buyerPic}`}
+                  </Text>
+                </div>
+                <Button variant="danger" onClick={() => dispatch({ type: "removePurchase", itemId: item.id, purchaseId: p.id })}>Hapus</Button>
+              </Group>
+              <Segmented
+                label="Status pembelian"
+                value={p.status}
+                onChange={(status) => {
+                  dispatch({ type: "setPurchaseStatus", itemId: item.id, purchaseId: p.id, status });
+                  if (status === "diterima") toast("Paket sampai");
+                }}
+                options={P_STATUS}
+              />
+            </Stack>
+          </Paper>
         ))}
-      </ul>
+      </Stack>
 
       {adding ? (
         <PurchaseForm s={s} item={item} remaining={remaining} onDone={() => setAdding(false)} />
       ) : remaining > 0 ? (
         blocked ? (
-          <p className="rounded-2xl bg-butter px-3 py-2 text-sm">Pilih salah satu opsi produk dulu ya, baru bisa dicatat belinya.</p>
+          <Note>Pilih salah satu opsi produk dulu ya, baru bisa dicatat belinya.</Note>
         ) : (
-          <div className="flex flex-wrap gap-2 [&>button]:whitespace-nowrap">
-            <Button variant="primary" onClick={() => { dispatch({ type: "buyRemaining", itemId: item.id, received: false }); toast("Checkout! 🛍️"); }}>
-              🛍️ {remaining < item.qty ? `Beli sisa ${remaining}` : "Udah beli"}
+          <Group gap="xs">
+            <Button variant="primary" onClick={() => { dispatch({ type: "buyRemaining", itemId: item.id, received: false }); toast("Checkout!"); }}>
+              {remaining < item.qty ? `Beli sisa ${remaining}` : "Udah beli"}
             </Button>
-            <Button onClick={() => { dispatch({ type: "buyRemaining", itemId: item.id, received: true }); toast("Beli langsung, udah di tangan 🙌"); }}>
-              🏬 Beli di toko
+            <Button onClick={() => { dispatch({ type: "buyRemaining", itemId: item.id, received: true }); toast("Beli langsung, udah di tangan"); }}>
+              Beli di toko
             </Button>
-            <Button variant="soft" onClick={() => setAdding(true)}>✍️ Catat detail</Button>
-          </div>
+            <Button variant="soft" onClick={() => setAdding(true)}>Catat detail</Button>
+          </Group>
         )
       ) : (
         <Button variant="soft" onClick={() => setAdding(true)}>+ Catat pembelian lain</Button>
       )}
       {remaining > 0 && !blocked && (
-        <p className="text-xs text-ink-soft">Tombol cepat pakai harga {rp(unitPlan(item))}/pcs. Pakai &quot;Catat detail&quot; untuk harga asli, ongkir, toko, atau beli sebagian.</p>
+        <Text fz="xs" c="dimmed">Tombol cepat pakai harga {rp(unitPlan(item))}/pcs. Pakai &quot;Catat detail&quot; untuk harga asli, ongkir, toko, atau beli sebagian.</Text>
       )}
     </Section>
   );
@@ -450,48 +442,39 @@ function PurchaseForm({ s, item, remaining, onDone }: { s: SeserahanState; item:
   const total = price ?? unit * qty;
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-ink/20 p-3">
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Qty"><Stepper value={qty} onChange={setQty} /></Field>
-        <Field label="Total bayar" hint="termasuk ongkir">
-          <MoneyInput id="p-price" value={price} onChange={setPrice} placeholder={(unit * qty).toLocaleString("id-ID")} />
-        </Field>
-      </div>
-      {item.options.length > 0 && (
-        <Field label="Produk yang dibeli">
-          <select id="p-opt" className={inputCls} value={optionId} onChange={(e) => setOptionId(e.target.value)}>
-            {item.options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
-        </Field>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Tanggal"><input id="p-date" type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="Dibeli oleh">
-          <select id="p-pic" className={inputCls} value={pic} onChange={(e) => setPic(e.target.value)}>
-            <option value="">—</option>
-            {s.pics.map((p) => <option key={p}>{p}</option>)}
-          </select>
-        </Field>
-      </div>
-      <Field label="Toko / link"><input id="p-store" className={inputCls} placeholder="mis. Toko X, Shopee" value={store} onChange={(e) => setStore(e.target.value)} /></Field>
-      <Toggle checked={received} onChange={setReceived} label="Barang sudah di tangan" />
-      <div className="flex justify-end gap-2">
-        <Button onClick={onDone}>Batal</Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            dispatch({
-              type: "addPurchase",
-              itemId: item.id,
-              purchase: { qty, totalPrice: total, purchasedAt: date, optionId: optionId || null, store: store.trim(), buyerPic: pic || null, status: received ? "diterima" : "dibeli" },
-            });
-            toast(qty < remaining ? `Sebagian kebeli, sisa ${remaining - qty} lagi 💪` : "Tercatat! 🛍️");
-            onDone();
-          }}
-        >
-          Simpan · {rp(total)}
-        </Button>
-      </div>
-    </div>
+    <Paper p="sm" radius="md" withBorder bg="transparent" style={{ borderStyle: "dashed" }}>
+      <Stack gap="sm">
+        <SimpleGrid cols={2}>
+          <Stepper label="Qty" value={qty} onChange={setQty} />
+          <MoneyInput id="p-price" label="Total bayar" hint="termasuk ongkir" value={price} onChange={setPrice} placeholder={(unit * qty).toLocaleString("id-ID")} />
+        </SimpleGrid>
+        {item.options.length > 0 && (
+          <SelectField id="p-opt" label="Produk yang dibeli" value={optionId} onChange={setOptionId} data={item.options.map((o) => ({ value: o.id, label: o.label }))} />
+        )}
+        <SimpleGrid cols={2}>
+          <TextInput id="p-date" label="Tanggal" type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
+          <SelectField id="p-pic" label="Dibeli oleh" value={pic} onChange={setPic} data={[{ value: "", label: "—" }, ...s.pics.map((p) => ({ value: p, label: p }))]} />
+        </SimpleGrid>
+        <TextInput id="p-store" label="Toko / link" placeholder="mis. Toko X, Shopee" value={store} onChange={(e) => setStore(e.currentTarget.value)} />
+        <Toggle checked={received} onChange={setReceived} label="Barang sudah di tangan" />
+        <Group justify="flex-end" gap="xs">
+          <Button onClick={onDone}>Batal</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              dispatch({
+                type: "addPurchase",
+                itemId: item.id,
+                purchase: { qty, totalPrice: total, purchasedAt: date, optionId: optionId || null, store: store.trim(), buyerPic: pic || null, status: received ? "diterima" : "dibeli" },
+              });
+              toast(qty < remaining ? `Sebagian kebeli, sisa ${remaining - qty} lagi` : "Tercatat!");
+              onDone();
+            }}
+          >
+            Simpan · {rp(total)}
+          </Button>
+        </Group>
+      </Stack>
+    </Paper>
   );
 }

@@ -1,3 +1,20 @@
+import {
+  IconApple,
+  IconBath,
+  IconBrush,
+  IconCake,
+  IconClock,
+  IconDiamond,
+  IconDroplet,
+  IconFlower,
+  IconGift,
+  IconHanger,
+  IconMoon,
+  IconShirt,
+  IconShoppingBag,
+  IconSparkles,
+  type Icon,
+} from "@tabler/icons-react";
 import type {
   DecorMode,
   DecorStatus,
@@ -10,11 +27,11 @@ import type {
 
 export const EVENT_META: Record<
   EventType,
-  { label: string; short: string; emoji: string; from: string; to: string; side: Side; payer: Payer; bg: string }
+  { label: string; short: string; icon: Icon; from: string; to: string; side: Side; payer: Payer; color: string }
 > = {
-  lamaran: { label: "Seserahan Lamaran", short: "Lamaran", emoji: "💐", from: "Pihak pria", to: "wanita", side: "cpw", payer: "pria", bg: "bg-butter" },
-  hari_h: { label: "Seserahan Hari H", short: "Hari H", emoji: "💍", from: "Pihak pria", to: "wanita", side: "cpw", payer: "pria", bg: "bg-blush" },
-  balasan: { label: "Balasan Seserahan", short: "Balasan", emoji: "🎀", from: "Pihak wanita", to: "pria", side: "cpp", payer: "wanita", bg: "bg-lilac" },
+  lamaran: { label: "Seserahan Lamaran", short: "Lamaran", icon: IconFlower, from: "Pihak pria", to: "wanita", side: "cpw", payer: "pria", color: "beige" },
+  hari_h: { label: "Seserahan Hari H", short: "Hari H", icon: IconDiamond, from: "Pihak pria", to: "wanita", side: "cpw", payer: "pria", color: "rosy" },
+  balasan: { label: "Balasan Seserahan", short: "Balasan", icon: IconGift, from: "Pihak wanita", to: "pria", side: "cpp", payer: "wanita", color: "midnight" },
 };
 
 export const EVENT_ORDER: EventType[] = ["lamaran", "hari_h", "balasan"];
@@ -25,20 +42,20 @@ export const CATEGORIES: Record<EventType, string[]> = {
   balasan: ["Kue & Makanan", "Pakaian", "Perlengkapan Pribadi", "Prayer Set", "Lainnya"],
 };
 
-export const CATEGORY_EMOJI: Record<string, string> = {
-  "Prayer Set": "🕊️",
-  "Make Up": "💄",
-  Skincare: "🧴",
-  "Body & Hair Care": "🛁",
-  Clothes: "👗",
-  Accessories: "👜",
-  Underwear: "🩱",
-  "Kue & Makanan": "🍰",
-  Buah: "🍇",
-  "Hantaran Barang": "🎁",
-  Pakaian: "👔",
-  "Perlengkapan Pribadi": "⌚",
-  Lainnya: "✨",
+export const CATEGORY_ICON: Record<string, Icon> = {
+  "Prayer Set": IconMoon,
+  "Make Up": IconBrush,
+  Skincare: IconDroplet,
+  "Body & Hair Care": IconBath,
+  Clothes: IconHanger,
+  Accessories: IconShoppingBag,
+  Underwear: IconShirt,
+  "Kue & Makanan": IconCake,
+  Buah: IconApple,
+  "Hantaran Barang": IconGift,
+  Pakaian: IconShirt,
+  "Perlengkapan Pribadi": IconClock,
+  Lainnya: IconSparkles,
 };
 
 export const PAYER_LABEL: Record<Payer, string> = {
@@ -78,18 +95,18 @@ export const RELIGION_LABEL: Record<Religion, string> = {
 
 export const SIDE_LABEL: Record<Side, string> = { cpw: "CPW", cpp: "CPP" };
 
-export const STATUS_STYLE: Record<string, string> = {
-  rencana: "bg-ink/5 text-ink-soft",
-  sebagian: "bg-blush text-ink",
-  dibeli: "bg-butter text-ink",
-  diterima: "bg-lilac text-ink",
-  siap: "bg-sage text-ink",
+/** Warna Mantine per status item. */
+export const STATUS_COLOR: Record<string, string> = {
+  rencana: "gray",
+  sebagian: "rosy",
+  dibeli: "beige",
+  diterima: "midnight",
+  siap: "moss",
 };
 
-export const PROFILE_GROUPS: { title: string; emoji: string; fields: { key: string; label: string; placeholder: string }[] }[] = [
+export const PROFILE_GROUPS: { title: string; fields: { key: string; label: string; placeholder: string }[] }[] = [
   {
     title: "Ukuran pakaian",
-    emoji: "👗",
     fields: [
       { key: "top", label: "Atasan", placeholder: "M / 38" },
       { key: "bottom", label: "Bawahan", placeholder: "28 / M" },
@@ -99,7 +116,6 @@ export const PROFILE_GROUPS: { title: string; emoji: string; fields: { key: stri
   },
   {
     title: "Ukuran lain",
-    emoji: "👟",
     fields: [
       { key: "shoe", label: "Sepatu (EU)", placeholder: "38" },
       { key: "sandal", label: "Sandal", placeholder: "38" },
@@ -109,7 +125,6 @@ export const PROFILE_GROUPS: { title: string; emoji: string; fields: { key: stri
   },
   {
     title: "Kulit & make up",
-    emoji: "💄",
     fields: [
       { key: "skinType", label: "Jenis kulit", placeholder: "Kombinasi, sensitif" },
       { key: "undertone", label: "Undertone", placeholder: "Warm / cool / neutral" },
@@ -119,7 +134,6 @@ export const PROFILE_GROUPS: { title: string; emoji: string; fields: { key: stri
   },
   {
     title: "Selera",
-    emoji: "🎨",
     fields: [
       { key: "favColors", label: "Warna favorit", placeholder: "Sage, cream" },
       { key: "avoidColors", label: "Warna dihindari", placeholder: "Neon" },
